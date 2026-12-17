@@ -1,0 +1,259 @@
+/* ---------- Casca: abas embaixo no celular, lateral no desktop ---------- */
+.casca {
+  min-height: 100dvh;
+  padding-bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom));
+}
+.casca__conteudo {
+  width: 100%;
+  max-width: var(--largura-conteudo);
+  margin: 0 auto;
+}
+
+.abas {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: calc(var(--altura-abas) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--folha);
+  border-top: 1px solid var(--pauta);
+}
+.abas__item {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  color: var(--tinta-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.abas__item svg {
+  width: 24px;
+  height: 24px;
+}
+.abas__item[aria-current="page"] {
+  color: var(--caneta);
+}
+.abas__item[aria-current="page"] .abas__marca {
+  background: var(--via-amarela);
+  color: var(--sobre-via);
+}
+.abas__marca {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 30px;
+  border-radius: var(--raio-pilula);
+}
+
+.marca {
+  font-family: var(--fonte-titulo);
+  font-stretch: 78%;
+  font-weight: 800;
+  font-size: 1.75rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--tinta);
+  text-decoration: none;
+}
+.lateral {
+  display: none;
+}
+
+/* No celular, uma barra fina no alto leva a marca e o botão de tema; no computador isso mora na lateral. */
+.barra-topo {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--e1) + env(safe-area-inset-top)) var(--e2) var(--e1) var(--e4);
+  background: var(--papel);
+}
+.barra-topo__fim {
+  display: flex;
+  align-items: center;
+  gap: var(--e1);
+  min-width: 0;
+}
+.barra-topo__conta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e2);
+  min-width: 0;
+  max-width: 44vw;
+  padding: 2px var(--e3) 2px 2px;
+  border-radius: var(--raio-pilula);
+  color: var(--tinta);
+  font-weight: 650;
+  text-decoration: none;
+}
+.barra-topo__conta span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barra-topo .marca {
+  font-size: 1.375rem;
+}
+.barra-topo + .lateral + .casca__principal .pagina__topo {
+  padding-top: var(--e3);
+}
+
+.pagina__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  padding: var(--e5) var(--e4) var(--e3);
+}
+.pagina__bloco {
+  padding: var(--e3) var(--e4);
+}
+.pagina__secao-titulo {
+  padding: var(--e5) var(--e4) var(--e2);
+}
+
+@media (min-width: 900px) {
+  .casca {
+    display: grid;
+    grid-template-columns: var(--largura-lateral) 1fr;
+    padding-bottom: 0;
+  }
+  .abas,
+  .barra-topo {
+    display: none;
+  }
+  .lateral__topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .lateral {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--e5);
+    height: 100dvh;
+    padding: var(--e5) var(--e4);
+    background: var(--folha);
+    border-right: 1px solid var(--pauta);
+  }
+  .lateral__nav {
+    display: grid;
+    gap: var(--e1);
+  }
+  .lateral__item {
+    display: flex;
+    align-items: center;
+    gap: var(--e3);
+    min-height: 46px;
+    padding: 0 var(--e3);
+    border-radius: var(--raio-controle);
+    color: var(--tinta-2);
+    font-weight: 650;
+    text-decoration: none;
+  }
+  .lateral__item svg {
+    width: 22px;
+    height: 22px;
+  }
+  .lateral__item:hover {
+    background: var(--folha-2);
+    color: var(--tinta);
+  }
+  .lateral__item[aria-current="page"] {
+    background: var(--via-amarela);
+    color: var(--sobre-via);
+  }
+  .lateral__pe {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: var(--e3);
+    min-width: 0;
+  }
+  .casca__principal {
+    padding: var(--e4) var(--e6) var(--e7);
+  }
+  .casca__conteudo {
+    margin: 0;
+  }
+  .caderneta {
+    border: 1px solid var(--pauta);
+    border-radius: var(--raio-controle);
+    overflow: hidden;
+  }
+  .pagina__topo,
+  .pagina__bloco,
+  .pagina__secao-titulo {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* ---------- Telas de entrada (login, instalação, convite) ---------- */
+.entrada__tema {
+  position: absolute;
+  top: calc(var(--e2) + env(safe-area-inset-top));
+  right: var(--e2);
+}
+.entrada {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  align-content: start;
+  gap: var(--e5);
+  padding: var(--e5) var(--e4) var(--e7);
+}
+.entrada__vitrine {
+  display: grid;
+  gap: var(--e4);
+  max-width: 420px;
+  width: 100%;
+  margin: 0 auto;
+}
+.entrada__form {
+  max-width: 420px;
+  width: 100%;
+  margin: 0 auto;
+}
+.entrada__comanda .comanda__linha strong {
+  font-family: var(--fonte-titulo);
+  font-stretch: 80%;
+  font-weight: 800;
+}
+.entrada__lema {
+  font-family: var(--fonte-titulo);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+@media (min-width: 900px) {
+  .entrada {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    gap: var(--e7);
+    padding: var(--e7);
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+  .entrada__vitrine {
+    max-width: 440px;
+    margin: 0 0 0 auto;
+  }
+  .entrada__form {
+    margin: 0;
+  }
+  .entrada__lema {
+    font-size: 2.25rem;
+  }
+}

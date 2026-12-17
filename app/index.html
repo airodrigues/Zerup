@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Divida despesas e acerte os saldos com seus amigos." />
+    <meta name="theme-color" content="#f6f3ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Zerup" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <script>
+      // Tema e layout aplicados antes dos estilos, para a tela não piscar.
+      var t = null;
+      var l = null;
+      try {
+        t = localStorage.getItem("zerup-tema");
+        l = localStorage.getItem("zerup-layout");
+      } catch (e) {}
+      document.documentElement.dataset.layout = l === "pulso" ? "pulso" : "comanda";
+      if (t !== "auto") document.documentElement.dataset.tema = t === "escuro" ? "escuro" : "claro";
+    </script>
+    <title>Zerup</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/app/main.tsx"></script>
+  </body>
+</html>

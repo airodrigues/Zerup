@@ -1,0 +1,82 @@
+import { formatMoney } from "./money";
+import type { ActivityData, ActivityKind } from "./schemas";
+
+/**
+ * As frases do feed de atividade. Ficam aqui, e não só nas telas, porque a
+ * notificação do celular é montada no servidor e precisa dizer a mesma coisa.
+ */
+export const FRASES_ATIVIDADE = {
+  expense_created: (q: string, d: string) => `${q} lançou “${d}”`,
+  expense_updated: (q: string, d: string) => `${q} editou “${d}”`,
+  expense_deleted: (q: string, d: string) => `${q} excluiu “${d}”`,
+  expense_restored: (q: string, d: string) => `${q} restaurou “${d}”`,
+  payment_created: (q: string) => `${q} registrou um acerto`,
+  comment_added: (q: string, d: string) => `${q} comentou em “${d}”`,
+  group_created: (q: string, g: string) => `${q} criou o grupo “${g}”`,
+  group_joined: (p: string, g: string) => `${p} entrou no grupo “${g}”`,
+  reminder: (q: string) => `${q} mandou um lembrete`,
+};
+
+export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
+
+/** `quem` já vem pronto: "Você" na tela de quem fez, o primeiro nome para os outros. */
+export function activitySentence(kind: ActivityKind, quem: string, data: ActivityData): string {
+  const d = data.description ?? "";
+  switch (kind) {
+    case "expense_created":
+      return FRASES_ATIVIDADE.expense_created(quem, d);
+    case "expense_updated":
+      return FRASES_ATIVIDADE.expense_updated(quem, d);
+    case "expense_deleted":
+      return FRASES_ATIVIDADE.expense_deleted(quem, d);
+    case "expense_restored":
+      return FRASES_ATIVIDADE.expense_restored(quem, d);
+    case "payment_created":
+      return FRASES_ATIVIDADE.payment_created(quem);
+    case "comment_added":
+      return FRASES_ATIVIDADE.comment_added(quem, d);
+    case "group_created":
+      return FRASES_ATIVIDADE.group_created(quem, data.groupName ?? "");
+    case "group_joined":
+      return FRASES_ATIVIDADE.group_joined(data.personName ? firstName(data.personName) : quem, data.groupName ?? "");
+    case "group_closed":
+      return "Conta encerrada · Ver seus acertos";
+    case "reminder":
+      return FRASES_ATIVIDADE.reminder(quem);
+  }
+}
+
+export type PushNote = { title: string; body: string; url: string; tag: string };
+
+const cortar = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+
+/** A notificação de um fato: a frase no título, valor e grupo (ou o comentário) embaixo. */
+export function activityNote(fact: {
+  kind: ActivityKind;
+  actorId: string;
+  actorName: string;
+  expenseId?: string | null;
+  groupId?: string | null;
+  data?: ActivityData;
+}): PushNote {
+  const data = fact.data ?? {};
+  const partes: string[] = [];
+  if (fact.kind === "comment_added" && data.text) partes.push(`“${data.text}”`);
+  else if (fact.kind === "reminder") partes.push("Abra o Zerup para ver o que falta acertar.");
+  else if (data.costMinor && data.currency) partes.push(formatMoney(data.costMinor, data.currency));
+  if (data.groupName && fact.kind !== "group_created" && fact.kind !== "group_joined") partes.push(data.groupName);
+  const url = fact.expenseId
+    ? `/despesas/${fact.expenseId}`
+    : fact.groupId
+      ? `/grupos/${fact.groupId}` + (fact.kind === "group_closed" ? "?acertos=1" : "")
+      : fact.kind === "reminder"
+        ? `/amigos/${fact.actorId}`
+        : "/atividade";
+  return {
+    title: cortar(activitySentence(fact.kind, firstName(fact.actorName), data), 110),
+    body: cortar(partes.join(", "), 180),
+    url,
+    // mesma etiqueta = a notificação nova troca a antiga do mesmo assunto, em vez de empilhar
+    tag: fact.expenseId ?? fact.groupId ?? `${fact.kind}-${fact.actorId}`,
+  };
+}

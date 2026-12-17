@@ -1,0 +1,647 @@
+/* ---------- Tons de saldo ---------- */
+.tom-receber {
+  color: var(--receber);
+}
+.tom-pagar {
+  color: var(--pagar);
+}
+.tom-neutro {
+  color: var(--tinta-2);
+}
+.saldo {
+  font-weight: 650;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+}
+.saldo + .saldo {
+  display: block;
+}
+
+.parte {
+  display: grid;
+  justify-items: end;
+  line-height: 1.25;
+}
+.parte__rotulo {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.parte__valor {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ---------- Cabeçalho de página interna ---------- */
+.topo-interno {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  padding: var(--e3) var(--e2) 0;
+}
+.topo-interno__titulo {
+  flex: 1;
+  min-width: 0;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.perfil {
+  display: flex;
+  align-items: center;
+  gap: var(--e4);
+  padding: var(--e3) var(--e4) var(--e4);
+}
+.perfil__nome {
+  min-width: 0;
+}
+.remocao-pessoa {
+  display: flex;
+  gap: var(--e3);
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.remocao-grupos {
+  min-width: 0;
+  margin: 0;
+  padding: var(--e2) var(--e3);
+  border: 1px solid var(--pauta);
+  border-radius: var(--raio-controle);
+}
+.remocao-grupos legend {
+  font-size: .9rem;
+  font-weight: 650;
+}
+.remocao-grupos label {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  min-height: 48px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.remocao-grupos input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--caneta);
+}
+.perfil__nome h1 {
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Botão flutuante de nova despesa ---------- */
+.flutuante {
+  position: fixed;
+  right: var(--e4);
+  bottom: calc(var(--altura-abas) + var(--e4) + env(safe-area-inset-bottom));
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e2);
+  min-height: 56px;
+  padding: 0 var(--e5) 0 var(--e4);
+  border: 0;
+  border-radius: var(--raio-pilula);
+  background: var(--caneta);
+  color: var(--sobre-caneta);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: var(--sombra-papel);
+}
+.flutuante:hover {
+  background: var(--caneta-forte);
+}
+.flutuante svg {
+  width: 24px;
+  height: 24px;
+}
+@media (min-width: 900px) {
+  .flutuante {
+    position: static;
+    align-self: flex-start;
+    margin-top: var(--e5);
+    box-shadow: none;
+    min-height: 48px;
+    border-radius: var(--raio-controle);
+  }
+}
+.casca--com-flutuante .casca__conteudo {
+  padding-bottom: 88px;
+}
+
+/* ---------- Linha de despesa ---------- */
+.despesa-linha__data {
+  flex: none;
+  width: 36px;
+  text-align: center;
+  line-height: 1.1;
+  color: var(--tinta-2);
+}
+.despesa-linha__dia {
+  display: block;
+  font-family: var(--fonte-titulo);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: 1.25rem;
+  color: var(--tinta);
+}
+.despesa-linha__mes {
+  display: block;
+  font-size: 0.75rem;
+}
+.icone-categoria {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--caneta-suave);
+  color: var(--caneta);
+}
+.icone-categoria svg {
+  width: 22px;
+  height: 22px;
+}
+.icone-categoria--acerto {
+  background: var(--receber-suave);
+  color: var(--receber);
+}
+.caderneta__linha--apagada {
+  opacity: 0.6;
+}
+.caderneta__linha--apagada .caderneta__titulo {
+  text-decoration: line-through;
+}
+
+/* ---------- Formulário de despesa ---------- */
+.formulario {
+  display: grid;
+  gap: var(--e5);
+  padding: var(--e3) var(--e4) var(--e7);
+}
+.formulario__duplo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e3);
+}
+.valor-grande .campo__entrada {
+  min-height: 68px;
+  font-family: var(--fonte-titulo);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: 2rem;
+}
+.secao {
+  display: grid;
+  gap: var(--e3);
+}
+.secao__titulo {
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+
+.segmentado {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--raio-controle);
+  background: var(--folha-2);
+  border: 1px solid var(--pauta);
+}
+.segmentado__opcao {
+  min-height: 40px;
+  padding: 0 var(--e2);
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--tinta-2);
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+.segmentado__opcao[aria-pressed="true"] {
+  background: var(--via-amarela);
+  color: var(--sobre-via);
+}
+
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+}
+.ficha {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e2);
+  min-height: 40px;
+  padding: 0 var(--e3) 0 6px;
+  border: 2px solid var(--pauta-forte);
+  border-radius: var(--raio-pilula);
+  background: var(--folha);
+  color: var(--tinta);
+  font-weight: 600;
+}
+.ficha[aria-pressed="true"] {
+  border-color: var(--caneta);
+  background: var(--caneta-suave);
+}
+.ficha--simples {
+  padding: 0 var(--e4);
+}
+/* participante mostrado, não escolhido: sem cara de botão de marcar */
+.ficha--fixa {
+  border-color: var(--pauta);
+  text-decoration: none;
+}
+a.ficha--fixa:hover {
+  border-color: var(--pauta-forte);
+  background: var(--folha-2);
+}
+/* a ficha que abre uma ação (adicionar gente), tracejada para não se confundir com uma pessoa */
+.ficha--acao {
+  padding: 0 var(--e3);
+  border-style: dashed;
+  border-color: var(--caneta);
+  background: transparent;
+  color: var(--caneta);
+}
+.ficha--acao:hover {
+  background: var(--caneta-suave);
+}
+
+.divisao {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--pauta);
+  border-bottom: 1px solid var(--pauta);
+}
+.divisao__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  min-height: 60px;
+  padding: var(--e2) 0;
+}
+.divisao__linha + .divisao__linha {
+  border-top: 1px solid var(--pauta);
+}
+.divisao__nome {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.divisao__parte {
+  flex: none;
+  min-width: 84px;
+  text-align: right;
+  color: var(--tinta-2);
+  font-size: 0.9375rem;
+}
+.divisao__entrada {
+  flex: none;
+  width: 112px;
+  min-height: 44px;
+  padding: 0 var(--e3);
+  border: 2px solid var(--pauta-forte);
+  border-radius: 10px;
+  background: var(--folha);
+  text-align: right;
+}
+.divisao__entrada:focus-visible {
+  outline: none;
+  border-color: var(--caneta);
+  box-shadow: 0 0 0 3px var(--caneta-suave);
+}
+.divisao__marcar {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--caneta);
+  flex: none;
+}
+.divisao__rodape {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--e3);
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+
+.barra-salvar {
+  position: sticky;
+  bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom));
+  margin: 0 calc(-1 * var(--e4));
+  padding: var(--e3) var(--e4);
+  background: var(--papel);
+  border-top: 1px solid var(--pauta);
+}
+@media (min-width: 900px) {
+  .barra-salvar {
+    bottom: 0;
+  }
+  .formulario {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .barra-salvar {
+    margin: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
+/* ---------- Detalhe de despesa ---------- */
+.despesa-topo {
+  display: grid;
+  gap: var(--e2);
+  padding: var(--e3) var(--e4) var(--e4);
+}
+.despesa-topo__valor {
+  font-family: var(--fonte-titulo);
+  font-stretch: 78%;
+  font-weight: 800;
+  font-size: 2.5rem;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.nota {
+  padding: var(--e3) var(--e4);
+  border-left: 4px solid var(--via-amarela);
+  background: var(--via-amarela-suave);
+  border-radius: 0 var(--raio-controle) var(--raio-controle) 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.faixa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  padding: var(--e3) var(--e4);
+  background: var(--pagar-suave);
+  border-left: 4px solid var(--pagar);
+  font-weight: 600;
+}
+
+.interruptor {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e3);
+}
+.interruptor input {
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  accent-color: var(--caneta);
+  flex: none;
+}
+
+.revisao {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 46dvh;
+  overflow-y: auto;
+  border-top: 1px solid var(--pauta);
+  border-bottom: 1px solid var(--pauta);
+}
+.revisao li {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: var(--e2) 0;
+}
+.revisao li + li {
+  border-top: 1px solid var(--pauta);
+}
+
+/* ---------- Fase 3: notas, QR, comentários, atividade ---------- */
+.notas {
+  display: grid;
+  gap: var(--e2);
+  padding: var(--e3) var(--e4) var(--e4);
+  background: var(--folha);
+  border: 1px solid var(--pauta);
+  border-left: 4px solid var(--via-rosa);
+  border-radius: 0 var(--raio-controle) var(--raio-controle) 0;
+}
+.notas__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+.notas__texto {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.qr {
+  display: block;
+  width: 220px;
+  height: 220px;
+  padding: var(--e2);
+  background: #fff;
+  border-radius: var(--raio-controle);
+  border: 1px solid var(--pauta);
+}
+.comentar {
+  display: flex;
+  gap: var(--e2);
+  align-items: stretch;
+}
+.comentar .campo__entrada {
+  flex: 1;
+  min-width: 0;
+}
+.caderneta__linha--nova {
+  background: var(--via-amarela-suave);
+}
+.caderneta__titulo--livre {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.abas__marca,
+.lateral__item {
+  position: relative;
+}
+.ponto {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pagar);
+  border: 2px solid var(--folha);
+}
+.lateral__item .ponto {
+  position: static;
+  margin-left: auto;
+  border: 0;
+}
+
+/* ---------- Fase 4: divisão ao vivo ---------- */
+.item-conta {
+  display: grid;
+  grid-template-columns: 1fr 112px 44px;
+  gap: var(--e2);
+  align-items: center;
+}
+.item-conta .campo__entrada {
+  min-height: 48px;
+}
+.item-vivo {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--e3) var(--e4);
+  border: 0;
+  border-left: 6px solid transparent;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.item-vivo[aria-pressed="true"] {
+  border-left-color: var(--caneta);
+  background: var(--caneta-suave);
+}
+.item-vivo--solto {
+  border-left-color: var(--pagar);
+}
+.item-vivo__quem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.item-vivo__valor {
+  flex: none;
+  font-family: var(--fonte-titulo);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: 1.125rem;
+}
+.ao-vivo-rodape {
+  position: sticky;
+  bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom));
+  display: grid;
+  gap: var(--e2);
+  padding: var(--e3) var(--e4);
+  background: var(--papel);
+  border-top: 1px solid var(--pauta);
+}
+@media (min-width: 900px) {
+  .ao-vivo-rodape {
+    bottom: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+.sinal {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tinta-2);
+}
+.sinal::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pagar);
+}
+.sinal--ok::before {
+  background: var(--receber);
+}
+
+/* ---------- Fase 5: totais e recibo ---------- */
+.barras {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--e3);
+}
+.barras__linha {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--e3);
+  align-items: baseline;
+}
+.barras__rotulo {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.barras__valor {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.barras__trilho {
+  grid-column: 1 / -1;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--folha-2);
+  border: 1px solid var(--pauta);
+  overflow: hidden;
+}
+.barras__barra {
+  display: block;
+  height: 100%;
+  background: var(--caneta);
+}
+.barras__nota {
+  grid-column: 1 / -1;
+  font-size: 0.8125rem;
+  color: var(--tinta-2);
+}
+.recibo {
+  display: block;
+  max-width: min(100%, 360px);
+  max-height: 480px;
+  border-radius: var(--raio-papel);
+  border: 1px solid var(--pauta);
+  object-fit: contain;
+  background: #fff;
+}
+
+/* ---------- Fase 6: aviso de rede ---------- */
+.faixa-rede {
+  margin: var(--e3) var(--e4) 0;
+  padding: var(--e2) var(--e4);
+  border-radius: var(--raio-controle);
+  background: var(--via-amarela);
+  color: var(--sobre-via);
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+@media (min-width: 900px) {
+  .faixa-rede {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+.biometria__chave {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: var(--e3);
+  border: 1px solid var(--pauta);
+  border-radius: var(--raio-controle);
+  background: var(--folha);
+}
+.biometria__chave > svg { color: var(--caneta); flex: none; }
+.biometria__chave > button { margin-left: auto; color: var(--pagar); }

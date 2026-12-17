@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "zerup-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "app", "run", "dev", "--", "--port", "5273", "--strictPort"],
+      "port": 5273
+    },
+    {
+      "name": "zerup-teste",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "app", "run", "dev", "--", "--mode", "teste", "--port", "5274", "--strictPort"],
+      "port": 5274
+    },
+    {
+      "name": "zerup-preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "app", "run", "preview", "--", "--port", "4273", "--strictPort"],
+      "port": 4273
+    }
+  ]
+}

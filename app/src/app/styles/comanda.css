@@ -1,0 +1,740 @@
+/* ---------- Comanda Brasileira Contemporânea v2 + Gráficos da Viagem ---------- */
+
+:root[data-layout="comanda"] {
+  --papel: #f6f3ec;
+  --folha: #fffdf9;
+  --folha-2: #efeae0;
+  --tinta: #1f1d1a;
+  --tinta-2: #6b6359;
+  --tinta-3: #8a8073;
+  --pauta: #e8e2d5;
+  --pauta-forte: #cfc6b4;
+
+  --caneta: #d96b38;
+  --caneta-forte: #c25928;
+  --caneta-suave: #faeadf;
+  --sobre-caneta: #fffdf9;
+
+  --via-amarela: #f3d5a5;
+  --via-amarela-suave: #f9efde;
+  --via-rosa: #f2c4ae;
+  --via-rosa-suave: #faebe3;
+  --sobre-via: #1f1d1a;
+
+  --receber: #1b5e4b;
+  --receber-suave: #e2f0eb;
+  --pagar: #c2372b;
+  --pagar-suave: #fbe3df;
+
+  --foco: #d96b38;
+  --veu: rgb(31 29 26 / 0.45);
+  --sombra-papel: 0 1px 0 rgb(31 29 26 / 0.06), 0 14px 28px -18px rgb(31 29 26 / 0.28);
+
+  --p0: #1b5e4b;
+  --p1: #d96b38;
+  --p2: #c98a2e;
+  --p3: #8d7b68;
+  --p4: #7b5e7b;
+  --p5: #3e6b89;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-layout="comanda"]:not([data-tema="claro"]) {
+    --papel: #141311;
+    --folha: #1f1d1a;
+    --folha-2: #292521;
+    --tinta: #f5f2eb;
+    --tinta-2: #b5aca0;
+    --tinta-3: #958c80;
+    --pauta: #2f2b26;
+    --pauta-forte: #4a443c;
+
+    --caneta: #f4a261;
+    --caneta-forte: #f7b37b;
+    --caneta-suave: #3a291e;
+    --sobre-caneta: #1a1612;
+
+    --via-amarela: #e9c46a;
+    --via-amarela-suave: #332a1d;
+    --via-rosa: #f4a261;
+    --via-rosa-suave: #3a291e;
+    --sobre-via: #1a1612;
+
+    --receber: #6ee7b7;
+    --receber-suave: #18342b;
+    --pagar: #ffb3a7;
+    --pagar-suave: #40201d;
+
+    --foco: #f4a261;
+    --veu: rgb(0 0 0 / 0.68);
+    --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.45), 0 16px 30px -18px rgb(0 0 0 / 0.9);
+
+    --p0: #6ee7b7;
+    --p1: #f4a261;
+    --p2: #e9c46a;
+    --p3: #a69b8d;
+    --p4: #c49bbb;
+    --p5: #7fb3d5;
+  }
+}
+
+:root[data-layout="comanda"][data-tema="escuro"] {
+  --papel: #141311;
+  --folha: #1f1d1a;
+  --folha-2: #292521;
+  --tinta: #f5f2eb;
+  --tinta-2: #b5aca0;
+  --tinta-3: #958c80;
+  --pauta: #2f2b26;
+  --pauta-forte: #4a443c;
+
+  --caneta: #f4a261;
+  --caneta-forte: #f7b37b;
+  --caneta-suave: #3a291e;
+  --sobre-caneta: #1a1612;
+
+  --via-amarela: #e9c46a;
+  --via-amarela-suave: #332a1d;
+  --via-rosa: #f4a261;
+  --via-rosa-suave: #3a291e;
+  --sobre-via: #1a1612;
+
+  --receber: #6ee7b7;
+  --receber-suave: #18342b;
+  --pagar: #ffb3a7;
+  --pagar-suave: #40201d;
+
+  --foco: #f4a261;
+  --veu: rgb(0 0 0 / 0.68);
+  --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.45), 0 16px 30px -18px rgb(0 0 0 / 0.9);
+
+  --p0: #6ee7b7;
+  --p1: #f4a261;
+  --p2: #e9c46a;
+  --p3: #a69b8d;
+  --p4: #c49bbb;
+  --p5: #7fb3d5;
+}
+
+/* ---------- Card da Comanda na tela do grupo ---------- */
+[data-layout="comanda"] .pulso {
+  --acao: var(--caneta);
+  --aba: var(--caneta);
+  --trilho: var(--folha-2);
+  --laranja: var(--caneta);
+  --azul: var(--p5);
+  --roxo: var(--p4);
+}
+
+.comanda-resumo {
+  position: relative;
+  background: var(--folha);
+  border: 1px solid var(--pauta);
+  border-radius: 22px;
+  padding: 16px 18px 15px;
+  margin-bottom: 16px;
+  box-shadow: 0 6px 18px -12px rgb(31 29 26 / 0.22);
+}
+
+.comanda-resumo__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.comanda-resumo__rotulo {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--tinta-2);
+}
+
+.pulso a.comanda-resumo__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 4px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--caneta);
+  border-radius: 10px;
+}
+
+.pulso a.comanda-resumo__link:hover {
+  background: var(--caneta-suave);
+}
+
+.comanda-resumo__principal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.comanda-resumo__principal > div {
+  min-width: 0;
+}
+
+.comanda-resumo__principal span.comanda-resumo__sub {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--tinta-2);
+}
+
+.comanda-resumo__valor {
+  display: block;
+  font-family: var(--fonte-titulo);
+  font-stretch: 80%;
+  font-size: clamp(27px, 8.2vw, 34px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: var(--tinta);
+}
+
+.comanda-resumo__valor.longo {
+  font-size: 23px;
+}
+
+.comanda-resumo__valor small {
+  font-size: 0.62em;
+  font-weight: 650;
+}
+
+.comanda-resumo__pessoas {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  flex: none;
+}
+
+.comanda-resumo__pessoas .avatar {
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--folha);
+  font-size: 11px;
+}
+
+.comanda-resumo__pessoas .avatar + .avatar {
+  margin-left: -8px;
+}
+
+.comanda-resumo__moedas {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.comanda-resumo__moedas button {
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--tinta-2);
+  background: var(--folha-2);
+}
+
+.comanda-resumo__moedas button[aria-pressed="true"] {
+  background: var(--caneta-suave);
+  color: var(--caneta);
+}
+
+.comanda-barra {
+  display: flex;
+  gap: 3px;
+  height: 9px;
+  margin-top: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--folha-2);
+}
+
+.comanda-barra__seg {
+  height: 100%;
+  border-radius: 999px;
+  min-width: 6px;
+}
+
+.comanda-legenda {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 12px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.comanda-legenda__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.comanda-legenda__ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.comanda-legenda__nome {
+  color: var(--tinta-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.comanda-legenda__valor {
+  font-weight: 700;
+  color: var(--tinta);
+  white-space: nowrap;
+  margin-left: auto;
+}
+
+.comanda-picote {
+  position: relative;
+  margin: 14px -18px 13px;
+  border-top: 1.5px dashed var(--pauta-forte);
+}
+
+.comanda-picote::before,
+.comanda-picote::after {
+  content: "";
+  position: absolute;
+  top: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--papel);
+  border: 1px solid var(--pauta);
+}
+
+.comanda-picote::before {
+  left: -8px;
+}
+
+.comanda-picote::after {
+  right: -8px;
+}
+
+.pulso button.comanda-saldo {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  min-height: 44px;
+}
+
+.comanda-saldo__lista {
+  display: grid;
+  gap: 4px;
+}
+
+.comanda-saldo__rotulo {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--tinta-2);
+}
+
+.comanda-saldo__valor {
+  display: block;
+  font-family: var(--fonte-titulo);
+  font-stretch: 85%;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--receber);
+}
+
+.comanda-saldo__valor--saida {
+  color: var(--pagar);
+}
+
+.comanda-saldo__valor--neutro {
+  color: var(--tinta-2);
+}
+
+.comanda-saldo__pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--pauta);
+  background: var(--folha-2);
+  color: var(--tinta);
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* ---------- Abas e lista de despesas no layout Comanda ---------- */
+[data-layout="comanda"] .pulso__abas {
+  background: var(--folha-2);
+  border: 1px solid var(--pauta);
+  border-radius: 999px;
+  padding: 4px;
+}
+
+[data-layout="comanda"] .pulso__abas button {
+  border-radius: 999px;
+  min-height: 38px;
+}
+
+[data-layout="comanda"] .pulso__abas button[aria-pressed="true"] {
+  background: var(--caneta);
+  color: var(--sobre-caneta);
+  box-shadow: 0 2px 6px -2px rgb(31 29 26 / 0.25);
+}
+
+[data-layout="comanda"] .dia h3 {
+  margin: 18px 0 8px;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--tinta-2);
+}
+
+[data-layout="comanda"] .compra {
+  background: var(--folha);
+  border: 1px solid var(--pauta);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  min-height: 66px;
+}
+
+[data-layout="comanda"] .compra + .compra {
+  border-top: 1px solid var(--pauta);
+}
+
+[data-layout="comanda"] .compra .icone-categoria {
+  border-radius: 12px;
+  width: 40px;
+  height: 40px;
+}
+
+[data-layout="comanda"] .pulso__acoes {
+  background: var(--papel);
+  border-top: 1px solid var(--pauta);
+}
+
+/* ---------- Tela dedicada de Gráficos da Viagem ---------- */
+.graficos {
+  --margem: clamp(15px, 5vw, 24px);
+  padding: 0 var(--margem) calc(32px + env(safe-area-inset-bottom));
+  display: grid;
+  gap: 14px;
+}
+
+.graficos__topo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: calc(10px + env(safe-area-inset-top)) 0 4px;
+  margin-inline: calc(8px - var(--margem));
+}
+
+.graficos__titulo {
+  flex: 1;
+  min-width: 0;
+}
+
+.graficos__titulo h1 {
+  font-size: 1.35rem;
+  line-height: 1.15;
+}
+
+.graficos__titulo p {
+  font-size: 12.5px;
+  color: var(--tinta-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graficos__moedas {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.graficos__moedas button {
+  border: 1px solid var(--pauta);
+  background: var(--folha);
+  color: var(--tinta-2);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.graficos__moedas button[aria-pressed="true"] {
+  background: var(--caneta);
+  border-color: var(--caneta);
+  color: var(--sobre-caneta);
+}
+
+.graficos__kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.graficos__kpi {
+  background: var(--folha);
+  border: 1px solid var(--pauta);
+  border-radius: 16px;
+  padding: 11px 12px;
+  min-width: 0;
+}
+
+.graficos__kpi span {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tinta-2);
+}
+
+.graficos__kpi strong {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--fonte-titulo);
+  font-stretch: 82%;
+  font-size: clamp(16px, 4.4vw, 20px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graficos__card {
+  background: var(--folha);
+  border: 1px solid var(--pauta);
+  border-radius: 18px;
+  padding: 15px 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.graficos__card-topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.graficos__dica {
+  font-size: 11.5px;
+  color: var(--tinta-3);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.graficos__card h2 {
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.graficos__dias {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-top: 6px;
+}
+
+.graficos__dias::-webkit-scrollbar {
+  display: none;
+}
+
+.graficos__dia-col {
+  flex: 1 0 54px;
+  min-width: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 118px;
+  gap: 6px;
+}
+
+.graficos__dia-valor {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tinta);
+  white-space: nowrap;
+}
+
+.graficos__dia-barra {
+  width: 30px;
+  border-radius: 8px 8px 3px 3px;
+  background: var(--p0);
+}
+
+.graficos__dia-barra--pico {
+  background: var(--caneta);
+}
+
+.graficos__dia-barra--medio {
+  background: var(--p2);
+}
+
+.graficos__dia-zero {
+  width: 24px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--pauta-forte);
+  margin-bottom: 2px;
+}
+
+.graficos__dia-rotulo {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+
+.graficos__pessoas {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+
+.graficos__media-nota {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--tinta-2);
+  text-align: right;
+  margin-top: -6px;
+}
+
+.graficos__pessoa-linha {
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.graficos__pessoa-nome {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.graficos__pessoa-trilho {
+  position: relative;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--folha-2);
+  overflow: hidden;
+}
+
+.graficos__pessoa-barra {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.graficos__pessoa-media {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed var(--tinta-3);
+  pointer-events: none;
+}
+
+.graficos__pessoa-valor {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.graficos__matriz-wrap {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  margin-inline: -4px;
+  padding-inline: 4px;
+}
+
+.graficos__matriz {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+
+.graficos__matriz th,
+.graficos__matriz td {
+  padding: 8px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--pauta);
+  white-space: nowrap;
+}
+
+.graficos__matriz th:not(:first-child),
+.graficos__matriz td {
+  min-width: 68px;
+}
+
+.graficos__matriz th:first-child,
+.graficos__matriz td:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--folha);
+  text-align: left;
+  font-weight: 650;
+  color: var(--tinta);
+  padding-left: 0;
+  padding-right: 12px;
+}
+
+.graficos__matriz thead th:first-child {
+  color: var(--tinta-2);
+}
+
+.graficos__matriz th {
+  color: var(--tinta-2);
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+.graficos__matriz tr:last-child th,
+.graficos__matriz tr:last-child td {
+  border-bottom: 0;
+}
+
+.graficos__matriz td.vazio-celula {
+  color: var(--tinta-3);
+}
+
+.graficos__cat-legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  font-size: 12.5px;
+}
+
+.graficos__cat-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}

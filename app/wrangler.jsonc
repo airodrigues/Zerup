@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zerup",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Ambiente local. Nenhum recurso remoto provisionado.
+  "d1_databases": [
+    { "binding": "DB", "database_name": "zerup-db", "database_id": "local-zerup", "migrations_dir": "drizzle" }
+  ],
+  "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "zerup-receipts" }],
+  "triggers": { "crons": ["0 9 * * *"] },
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "LiveSplit" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveSplit"] }],
+  "vars": {
+    "ADMIN_GROUP_ACCESS": "disabled",
+    "PASSKEY_ORIGIN": "http://localhost:5273",
+    "PBKDF2_ITERS": "100000",
+    "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b"
+  }
+}

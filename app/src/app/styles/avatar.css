@@ -1,0 +1,32 @@
+.avatar { position: relative; overflow: hidden; isolation: isolate }
+.avatar > img, .avatar__arte { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50% }
+.avatar__arte { background-image: url("/turma-1.webp"); background-size: 400% 400%; transform: scale(1.04) }
+.perfil-avatar { position: relative; display: inline-flex; padding: 0; border: 0; background: transparent; border-radius: 50%; flex: none }
+.perfil-avatar > :last-child, .avatar-marca {
+  position: absolute; bottom: -1px; right: -2px; display: grid; place-items: center;
+  width: 29px; height: 29px; border-radius: 50%; background: var(--caneta); color: var(--sobre-caneta);
+  border: 2px solid var(--folha);
+}
+.escolher-avatar { display: grid; gap: 16px; max-width: 390px; margin: auto }
+.avatar-opcoes { display: flex; align-items: center; justify-content: center; gap: 24px }
+.avatar-opcoes .avatar { width: 88px; height: 88px }
+.avatar-opcoes > div { display: grid }
+.escolher-avatar h3 { font-size: 15px; margin-bottom: 10px }
+.avatar-grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 8px; justify-items: center }
+.avatar-grade button {
+  background: none; padding: 0; border: 0; display: grid; position: relative;
+  width: min(100%, 16vw, 70px); width: min(100%, 16vw, 8.1dvh, 70px); min-width: 44px; aspect-ratio: 1; border-radius: 50%;
+}
+.avatar-grade .avatar { width: 100%; height: 100% }
+.avatar-grade button[aria-pressed=true] { outline: 3px solid var(--caneta); outline-offset: 2px }
+.avatar-grade button:focus-visible { box-shadow: 0 0 0 5px var(--tinta) }
+.avatar-marca { width: 21px; height: 21px; bottom: -3px; right: -4px }
+.avatar-salvar { position: sticky; bottom: 0; background: var(--folha); display: flex; gap: 10px; padding-block: 6px; z-index: 1 }
+.avatar-recorte { display: grid; justify-items: center; gap: 14px; margin-top: 5px }
+.avatar-recorte canvas {
+  width: min(74vw, 42dvh, 304px); height: auto; aspect-ratio: 1; border-radius: 50%;
+  touch-action: none; cursor: grab; box-shadow: 0 0 0 3px var(--caneta-suave);
+}
+.avatar-recorte canvas:active { cursor: grabbing }
+.avatar-recorte > div { display: flex; align-items: center; gap: 10px; width: min(92%, 320px) }
+.avatar-recorte input { accent-color: var(--caneta); flex: 1; min-width: 0; height: 40px; margin: 0 }
