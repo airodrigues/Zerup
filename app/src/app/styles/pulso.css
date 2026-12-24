@@ -7,7 +7,7 @@
   --grafico: var(--folha);
   --aro: var(--folha);
   --trilho: var(--folha-2);
-  --acao: var(--caneta-forte);
+  --acao: var(--caneta);
   --laranja: var(--caneta-forte);
   --azul: var(--p5);
   --roxo: var(--p4);
@@ -26,10 +26,8 @@
 }
 .pulso__topo .botao-icone { color: inherit; flex: none }
 .pulso__topo .botao-icone svg { width: 22px; height: 22px }
-.pulso__topo h1 { flex: 1; font-size: 19px; font-weight: 750; min-width: 0; letter-spacing: -.035em }
-.pulso__topo h1 a { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-left: 3px }
-.pulso__topo h1 span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.pulso__topo h1 svg { flex: none }
+/* o título alinha com o cartão; voltar fica na barra de baixo, em Grupos */
+.pulso__topo h1 { flex: 1; min-width: 0; padding-left: calc(var(--margem) - 8px); font-size: 26px; line-height: 1.15; font-weight: 750; letter-spacing: -.035em; overflow-wrap: anywhere }
 .grafico {
   background: var(--grafico);
   color: var(--tinta);
@@ -127,7 +125,7 @@
 .transferencias button { justify-content: space-between; overflow-wrap: anywhere }
 .transferencias b { flex-shrink: 0; max-width: 50% }
 @media (min-width: 900px) {
-  .pulso__acoes { left: calc(var(--largura-lateral) + var(--e6)); margin: 0; width: min(var(--largura-conteudo), 100% - var(--largura-lateral) - 2 * var(--e6)) }
+  .pulso__acoes { left: var(--largura-lateral); max-width: none }
 }
 @media (max-width: 370px) {
   .grafico__dias button { font-size: 11px }
@@ -135,7 +133,7 @@
   .pulso .pulso__acoes .botao { font-size: 13px; gap: 2px }
   .grafico { padding: 13px 12px 10px }
   .grafico__pessoas .avatar { width: 27px; height: 27px }
-  .pulso__topo h1 { font-size: 17px }
+  .pulso__topo h1 { font-size: 22px }
   .meu-saldo span { gap: 6px; font-size: 14px }
   .meu-saldo b { font-size: 15px }
   .compra { gap: 9px; font-size: 14px }

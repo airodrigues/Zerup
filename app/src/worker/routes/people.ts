@@ -7,9 +7,11 @@ import { requireUser } from "../auth/middleware";
 import { friendships, invites, users, type UserRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, linkToken, sha256Hex } from "../lib/ids";
+import { canReopen } from "../lib/reach";
 import { areFriends, ensureFriendship, friendOf, toPerson } from "../lib/people";
 
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
+const REOPEN_MS = 24 * 60 * 60 * 1000;
 
 export const peopleRoutes = new Hono<AppEnv>();
 peopleRoutes.use(requireUser);
@@ -83,8 +85,8 @@ peopleRoutes.post("/", async (c) => {
   return c.json(await addPersonFor(c, body));
 });
 
-/** Um convite nunca vira recuperação de uma conta ativa. */
-async function friendLink(c: Ctx, kind: InviteKind) {
+/** Convida o contato ou reabre a conta de quem entrou por um link e não tem outro jeito de voltar. */
+async function friendLink(c: Ctx) {
   const me = c.var.user;
   const target = (await c.var.db.select().from(users).where(eq(users.id, c.req.param("id")!)).limit(1))[0];
   if (!target || target.id === me.id || !(await areFriends(c.var.db, me.id, target.id))) {
@@ -92,14 +94,15 @@ async function friendLink(c: Ctx, kind: InviteKind) {
   }
   const membership = await c.env.DB.prepare("SELECT 1 FROM group_members WHERE user_id=? LIMIT 1").bind(target.id).first();
   if (membership && !target.accountId) fail("conflict","Envie o convite pelos participantes do grupo.");
+  const kind = target.accountId ? "reset" : "invite";
   const url = await issueAccessLink(c, target, kind, null);
   const link: InviteLink = { url, whatsappUrl: whatsappLink(target.phone ?? "", inviteMessage(kind, me.name, url)), kind };
   return c.json(link);
 }
 
-peopleRoutes.post("/:id/invite", (c) => friendLink(c, "invite"));
+peopleRoutes.post("/:id/invite", friendLink);
 
-export function checkIssuer(c: Ctx, target: UserRow) {
+function checkIssuer(c: Ctx, target: UserRow) {
   const me = c.var.user;
   if (target.registrationStatus === "confirmed" || target.createdBy !== me.id) {
     fail("forbidden", "Peça a quem adicionou esta pessoa para enviar o link de acesso.");
@@ -108,8 +111,10 @@ export function checkIssuer(c: Ctx, target: UserRow) {
 
 export async function issueAccessLink(c: Ctx, target: UserRow, kind: InviteKind, groupId: string | null) {
   const me = c.var.user;
-  if (!groupId) checkIssuer(c, target);
-  if (kind !== "invite" || target.accountId || target.erasedAt) {
+  if (kind === "reset") {
+    if (!(await canReopen(c, me.id, target))) fail("forbidden", "Esta pessoa já cuida do próprio acesso ao Zerup.");
+  } else if (!groupId) checkIssuer(c, target);
+  if ((kind === "invite" && target.accountId) || target.erasedAt) {
     fail("conflict", "O cadastro mudou. Atualize a página e tente novamente.");
   }
   const token = linkToken(32);
@@ -127,7 +132,7 @@ export async function issueAccessLink(c: Ctx, target: UserRow, kind: InviteKind,
       userId: target.id,
       createdBy: me.id,
       kind,
-      expiresAt: t + INVITE_MS,
+      expiresAt: t + (kind === "reset" ? REOPEN_MS : INVITE_MS),
       createdAt: t,
     }),
     c.var.db

@@ -94,9 +94,9 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
             />
           )}
           <Field
-            rotulo={tr("Senha ou PIN", "Password or PIN")}
+            rotulo="PIN"
             type="password"
-            inputMode={params.get("pin") === "1" ? "numeric" : "text"}
+            inputMode="numeric"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -113,13 +113,13 @@ export function LoginPage({ onBack }: { onBack?: () => void }) {
         {params.has("google") && (
           <p role="alert">
             {tr(
-              "Não foi possível entrar pelo Google. Use seu e-mail e senha.",
-              "Unable to sign in with Google. Use your email and password.",
+              "Não foi possível entrar pelo Google. Use seu e-mail e PIN.",
+              "Unable to sign in with Google. Use your email and PIN.",
             )}
           </p>
         )}
         <Button variante="quieto" onClick={() => setMode("reset")}>
-          {tr("Esqueci minha senha", "Forgot password")}
+          {tr("Esqueci meu PIN", "Forgot PIN")}
         </Button>
         <Button variante="contorno" onClick={() => setMode("register")}>
           {tr("Criar conta", "Create account")}

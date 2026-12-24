@@ -7,7 +7,7 @@ import { mensagemDe } from "../api";
 import { textoSaldo } from "../format";
 import { InstallCard } from "../instalar";
 import { PushCard } from "../push";
-import { PasswordCard, useFaixaSenha } from "../senha";
+import { AccessCard } from "../senha";
 import { useBalances } from "../queries";
 import { t } from "../strings";
 import { AddPeopleSheet } from "../ui/AddPeopleSheet";
@@ -42,7 +42,6 @@ export function ResumoGeral({ totais }: { totais: Money[] }) {
 
 export function FriendsPage({ me }: { me: Me }) {
   const balances = useBalances();
-  const [pedirSenha, dispensarSenha] = useFaixaSenha(me.hasPassword);
   const [adicionando, setAdicionando] = useState(false);
 
   return (
@@ -56,15 +55,8 @@ export function FriendsPage({ me }: { me: Me }) {
         )}
       </header>
 
-      {/* um convite de cada vez: primeiro a senha, depois instalar, depois as notificações */}
-      {pedirSenha ? (
-        <PasswordCard aoDispensar={dispensarSenha} />
-      ) : (
-        <>
-          <InstallCard />
-          <PushCard />
-        </>
-      )}
+      {/* um convite de cada vez: primeiro salvar o acesso, que o app instalado no iPhone não herda */}
+      <AccessCard me={me} senao={<><InstallCard /><PushCard /></>} />
 
       {balances.isPending ? (
         <Loading />

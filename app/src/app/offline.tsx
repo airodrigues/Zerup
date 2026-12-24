@@ -42,7 +42,7 @@ export function manterCache(qc: QueryClient): void {
         // convite e divisão ao vivo são passageiros; o resto é o que a pessoa quer ver sem rede
         shouldDehydrateQuery: (q) =>
           q.state.status === "success" &&
-          !["invite", "group-invite", "live", "setup", "passkeys", "pix", "payment-reports","access-options"].includes(String(q.queryKey[0])) &&
+          !["invite", "group-invite", "live", "setup", "passkeys", "pix", "payment-reports","access-options","erase-plan"].includes(String(q.queryKey[0])) &&
           // "ninguém logado" não é algo a lembrar: só a conta de quem entrou fica guardada
           !(q.queryKey[0] === "me" && q.state.data === null),
       });

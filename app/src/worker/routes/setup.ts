@@ -7,6 +7,7 @@ import { createSession } from "../auth/session";
 import { users } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, safeEqual } from "../lib/ids";
+import { mailEnabled } from "../lib/mail";
 import { toMe } from "../lib/people";
 
 /** Instalação local. A primeira conta não recebe privilégios especiais. */
@@ -23,7 +24,9 @@ function checkToken(c: Ctx, token: string): void {
 }
 
 setupRoutes.get("/status", async (c) => {
-  return c.json({ needsSetup: (await findAccount(c)) === null });
+  // Com envio de e-mail, qualquer pessoa cria a própria conta e a instalação por código não faz falta.
+  const byCode = __ZERUP_TEST__ || !mailEnabled(c.env);
+  return c.json({ needsSetup: byCode && (await findAccount(c)) === null });
 });
 
 setupRoutes.post("/", async (c) => {

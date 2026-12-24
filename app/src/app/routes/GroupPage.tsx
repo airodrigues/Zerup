@@ -1,6 +1,6 @@
 import { tr } from "../../shared/locale";
 import { Closing, PixSheet } from "./Pix";
-import { Activity, ArrowLeft, ArrowRight, ChartColumn, ChevronDown, Download, Ellipsis, Flag, HandCoins, Luggage, MessageCircle, Plus, Radio, Settings2, Trash2, UserPlus } from "lucide-react";
+import { Activity, Archive, ArchiveRestore, ArrowLeft, ArrowRight, ChartColumn, Download, Ellipsis, Flag, HandCoins, Luggage, MessageCircle, Plus, Radio, Settings2, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { formatMoney } from "../../shared/money";
@@ -64,6 +64,9 @@ export function GroupPage({ me }: { me: Me }) {
 const tabs = ["Despesas", "Saldos", "Acertos"] as const;
 function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: ReturnType<typeof useExpenses> }) {
   const dark = useEscuro();
+  const navigate = useNavigate();
+  const avisar = useToast();
+  const action = useGroupAction(g.id);
   const [layout] = useLayout();
   const location = useLocation();
   const activity = useActivity();
@@ -75,7 +78,7 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   }, [temNaoLidaGrupo, g.id]);
   const [tab, setTab] = useState<typeof tabs[number]>(g.closedAt || new URLSearchParams(location.search).has("acertos") ? "Acertos" : "Despesas");
   const [pix, setPix] = useState<DebtDto | null>(null);
-  const showPix = (d: DebtDto) => !!g.closedAt && d.currency === "BRL" && (me.id === d.from || me.id === d.to);
+  const showPix = (d: DebtDto) => d.currency === "BRL" && (me.id === d.from || me.id === d.to);
   const [day, setDay] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -84,9 +87,10 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   const [people, setPeople] = useState(false);
   const [review, setReview] = useState(false);
   const [payment, setPayment] = useState<AcertoSugerido | null>(null);
-  const names = new Map(g.members.map((m) => {
+  const everyone = [...g.members, ...g.former];
+  const names = new Map(everyone.map((m) => {
     const first = primeiroNome(m.name);
-    const repeated = g.members.some((p) => p.id !== m.id && primeiroNome(p.name) === first);
+    const repeated = everyone.some((p) => p.id !== m.id && primeiroNome(p.name) === first);
     return [m.id, m.id === me.id ? tr("você", "you") : repeated ? m.name : first];
   }));
   const involves = (id: string) => (d: DebtDto) => d.from === id || d.to === id;
@@ -98,6 +102,17 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
     setMenu(false);
     setSettings(false);
     setDeleting(true);
+  }
+
+  function arquivar() {
+    const archived = !g.archived;
+    action.mutate({ tipo: "arquivar", archived }, {
+      onSuccess: () => {
+        avisar(archived ? tr("Grupo arquivado. Ele continua em Grupos, na parte de arquivados.", "Group archived. Find it under Archived in Groups.") : tr("O grupo voltou para a lista.", "Group restored to your list."));
+        if (archived) navigate("/grupos");
+      },
+      onError: (err) => avisar(mensagemDe(err), { erro: true }),
+    });
   }
 
   function switchTab(next: typeof tab, date: string | null = null) {
@@ -134,12 +149,12 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   return (
     <div className={dark ? "pulso escuro" : "pulso"}>
       <header className="pulso__topo">
-        <Link to="/grupos" aria-label={tr("Meus grupos", "My groups")} className="botao-icone"><ArrowLeft /></Link>
-        <h1><Link to="/grupos"><span>{g.name}</span><ChevronDown size={16} /></Link></h1>
+        <h1>{g.name}</h1>
         <ThemeToggle />
         <IconButton rotulo={tr("Opções do grupo", "Group options")} onClick={() => setMenu(true)}><Ellipsis /></IconButton>
       </header>
 
+      <div className="pulso__resumo">
       {layout === "comanda" ? (
         expenses.data && (
           <GroupComandaCard
@@ -158,6 +173,8 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
         </>
       )}
       {!!g.requests.length && <Button variante="contorno" onClick={() => setPeople(true)}>{tr("Pedidos de entrada (", "Join requests (")}{g.requests.length})</Button>}
+      </div>
+      <div className="pulso__lista">
       <nav className="pulso__abas" aria-label={tr("Resumo do grupo", "Group summary")}>
         {tabs.map((label) => <button key={label} aria-pressed={tab === label} onClick={() => switchTab(label)}>{tr(label, {Despesas:"Expenses",Saldos:"Balances",Acertos:"Payments"}[label])}</button>)}
       </nav>
@@ -169,13 +186,13 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
           <header className="parciais"><h3>{g.closedAt ? "Saldos finais" : "Saldos parciais"}</h3>
             <Link to={`/grupos/${g.id}/totais`}><ChartColumn size={16} /> {t.totais.botao}</Link>
           </header>
-          {[...g.members].sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id)).map((m) => {
-            const parts = m.id === me.id ? g.debts.filter(involves(m.id)) : [];
+          {[...g.members, ...g.former.filter((m) => m.balances.length)].sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id)).map((m) => {
+            const parts = g.transfers.filter(involves(m.id));
             const row = <>
                 <Avatar nome={m.name} id={m.id} />
                 <div>
                   <div className="saldo-linha">
-                    <strong>{m.id === me.id ? tr("Você", "You") : m.name}</strong>
+                    <strong>{m.id === me.id ? tr("Você", "You") : m.name}{!g.members.some((x) => x.id === m.id) && <small className="texto-2"> · {tr("saiu do grupo", "left the group")}</small>}</strong>
                     <span>{parts.length && !m.balances.length ? "Saldo zero" :
                       <Saldos valores={m.balances} texto={textoLiquidoPessoa} />}</span>
                   </div>
@@ -203,6 +220,7 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
             {transfers(others)}
           </details>}
           {!g.closedAt && g.members.length > 1 && <Button variante="quieto" pequeno icone={<HandCoins />} onClick={() => register()}>{tr("Registrar outro pagamento", "Record another payment")}</Button>}
+          {!!g.closedAt && !g.hasPending && !g.archived && <Button variante="contorno" pequeno icone={<Archive />} onClick={arquivar}>{tr("Arquivar grupo", "Archive group")}</Button>}
           {recorded.length > 0 && expenses.data && <>
             <h3>{tr("Acertos registrados", "Recorded payments")}</h3>
             <ExpenseRows expenses={recorded} people={expenses.data.people} me={me.id} />
@@ -211,10 +229,11 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
         </section>
       )}
 
+      </div>
       <nav className="pulso__acoes" aria-label={tr("Atalhos", "Shortcuts")}>
-        {layout !== "comanda" && <Link to="/grupos"><Luggage />{tr("Grupos", "Groups")}</Link>}
+        <Link to="/grupos"><Luggage />{tr("Grupos", "Groups")}</Link>
         {g.closedAt ? <button className="botao" onClick={() => switchTab("Acertos")}><HandCoins />{tr("Acertos","Payments")}</button> : <Link className="botao" to={`/despesas/nova?grupo=${g.id}`}><Plus />{tr("Nova despesa", "New expense")}</Link>}
-        {layout !== "comanda" && <button disabled={!g.closedAt && !expenses.data?.expenses.length} onClick={() => setReview(true)}><Flag />{!g.canClose ? tr("Resumo", "Summary") : g.closedAt ? tr("Reabrir", "Reopen") : tr("Encerrar", "Close")}</button>}
+        <button disabled={!g.closedAt && !expenses.data?.expenses.length} onClick={() => setReview(true)}><Flag />{!g.canClose ? tr("Resumo", "Summary") : g.closedAt ? tr("Reabrir", "Reopen") : tr("Encerrar", "Close")}</button>
       </nav>
 
       <Sheet aberta={review} aoFechar={() => setReview(false)} titulo={g.closedAt ? tr("Conta encerrada", "Closed bill") : g.canClose ? tr("Conferir fechamento", "Review bill") : tr("Resumo do grupo", "Group summary")}>
@@ -230,9 +249,6 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
       </Sheet>
       <Sheet aberta={menu} aoFechar={() => setMenu(false)} titulo={g.name}>
         <div className="pulso__menu">
-          {layout === "comanda" && <button disabled={!g.closedAt && !expenses.data?.expenses.length} onClick={() => {setMenu(false); setReview(true);}}>
-            <Flag />{!g.canClose ? tr("Resumo", "Summary") : g.closedAt ? tr("Reabrir grupo", "Reopen group") : tr("Encerrar grupo", "Close group")}
-          </button>}
           {g.canClose && <button onClick={() => { setMenu(false); setInvite(true); }}><MessageCircle />{tr("Convidar participante", "Invite participant")}</button>}
           <button onClick={() => { setMenu(false); setPeople(true); }}><UserPlus />{tr("Participantes", "Participants")}</button>
           {g.canClose && <button onClick={() => { setMenu(false); setSettings(true); }}><Settings2 />{t.grupo.ajustes}</button>}
@@ -240,13 +256,17 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
           <Link to={`/ao-vivo/nova?grupo=${g.id}`}><Radio />{t.aoVivo.botao}</Link>
           <Link to={`/grupos/${g.id}/totais`}><ChartColumn />{t.totais.botao}</Link>
           {g.whatsappUrl && <a href={g.whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />{t.whatsapp.abrirGrupo}</a>}
+          <button onClick={() => { setMenu(false); arquivar(); }}>{g.archived ? <ArchiveRestore /> : <Archive />}{g.archived ? tr("Tirar do arquivo", "Unarchive") : tr("Arquivar grupo", "Archive group")}</button>
           <Link to="/atividade"><Activity />{tr("Atividade", "Activity")}</Link>
           <a href={`/api/groups/${g.id}/export.csv`} download><Download />{t.exportar.botao}</a>
         </div>
         <NotesBlock group={g} />
       </Sheet>
-      {pix && <PixSheet group={g} me={me.id} debt={pix} close={() => setPix(null)} register={() => { setPix(null); register(pix); }} />}
-      <SettleSheet participante={g.canClose ? undefined : me.id} direto={!!payment?.amountMinor} aberta={!!payment} aoFechar={() => setPayment(null)} pessoas={g.members} sugestao={payment} moedaPadrao={me.defaultCurrency} />
+      {pix && <PixSheet group={{ id: g.id, name: g.name, closed: !!g.closedAt }} me={me.id} debt={pix}
+        other={everyone.find(m => m.id === (me.id === pix.to ? pix.from : pix.to))}
+        current={g.debts.some(d => d.currency === "BRL" && d.to === pix.to && d.from === pix.from && d.amount === pix.amount)}
+        close={() => setPix(null)} register={() => { setPix(null); register(pix); }} />}
+      <SettleSheet participante={g.canClose ? undefined : me.id} direto={!!payment?.amountMinor} aberta={!!payment} aoFechar={() => setPayment(null)} pessoas={everyone} sugestao={payment} moedaPadrao={me.defaultCurrency} />
       <GroupSettingsSheet aberta={settings} aoFechar={() => setSettings(false)} group={g} excluir={confirmDeletion} />
       {deleting && <DeleteGroupSheet group={g} close={() => setDeleting(false)} />}
       {invite && <PersonalInviteSheet group={g} person={null} close={() => setInvite(false)} />}
@@ -388,11 +408,12 @@ function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFech
       {removing && <Sheet aberta aoFechar={() => setRemovingId(null)} titulo={leaving ? "Sair do grupo?" : "Remover participante?"}>
         <div className="pilha pilha--folgada">
           <p>{leaving ? tr("Você", "You") : <strong>{removing.name}</strong>} {tr("vai sair de", "will leave")} <strong>{group.name}</strong>{tr(". O grupo continuará aberto para os demais participantes.", ". Other members will still have access.")}</p>
+          {leaving && removing.hasActivity && <p>{tr("Seu histórico fica guardado e os saldos em aberto continuam em Amigos, onde você pode acertar. Despesas que se repetem com você param de ser lançadas.", "Your history is kept and open balances remain in Friends, where you can settle them. Recurring expenses that include you will stop.")}</p>}
           {group.pendingInviteIds.includes(removing.id) && <p>{tr("O convite pendente será cancelado.", "The pending invitation will be cancelled.")}</p>}
           {group.defaultSplit && splitUserIds(group.defaultSplit).includes(removing.id) &&
             <p>{tr("A divisão padrão inclui essa pessoa e será redefinida. As despesas anteriores serão mantidas.", "This will reset the default split. Previous expenses will remain unchanged.")}</p>}
           {action.isError && <p className="aviso" role="alert">{mensagemDe(action.error)}</p>}
-          <Button largo variante="perigo" ocupado={action.isPending} disabled={removing.hasActivity || group.memberCount <= 1}
+          <Button largo variante="perigo" ocupado={action.isPending} disabled={(!leaving && removing.hasActivity) || group.memberCount <= 1}
             onClick={remover}>{leaving ? t.grupo.sair : "Remover do grupo"}</Button>
           <Button variante="quieto" largo disabled={action.isPending} onClick={() => setRemovingId(null)}>{tr("Cancelar", "Cancel")}</Button>
         </div>

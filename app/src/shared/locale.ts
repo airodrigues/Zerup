@@ -1,7 +1,10 @@
+/** O inglês ainda mistura textos em português. Enquanto não estiver completo, não é oferecido. */
+export const ENGLISH_READY = false;
+
 export const locale = (() => {
   try {
     const storage = (globalThis as { localStorage?: { getItem(key: string): string | null } }).localStorage;
-    if (storage?.getItem("zerup-language") === "en") return "en-US";
+    if (ENGLISH_READY && storage?.getItem("zerup-language") === "en") return "en-US";
   } catch {
     /* idioma padrão */
   }

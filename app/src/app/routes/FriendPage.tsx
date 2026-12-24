@@ -1,5 +1,5 @@
 import { tr } from "../../shared/locale";
-import { ArrowLeft, BellRing, Copy, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText, UserMinus, UserPlus } from "lucide-react";
+import { ArrowLeft, BellRing, Copy, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText, UserMinus, UserPlus, QrCode } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { whatsappLink } from "../../shared/invite-text";
@@ -17,6 +17,7 @@ import { Button, classeBotao, IconButton } from "../ui/Button";
 import { Field, PhoneField } from "../ui/Field";
 import { InviteQr } from "../ui/InviteQr";
 import { ExpenseRows, Saldos } from "../ui/ledger";
+import { PixSheet } from "./Pix";
 import { SettleSheet, type AcertoSugerido } from "../ui/SettleSheet";
 import { Sheet } from "../ui/Sheet";
 
@@ -55,6 +56,8 @@ export function FriendPage({ me }: { me: Me }) {
   const [acertando, setAcertando] = useState(false);
   const [convite, setConvite] = useState<InviteLink | null>(null);
   const [editando, setEditando] = useState(false);
+  const [pix, setPix] = useState<AcertoSugerido | null>(null);
+  const [escolhido, setEscolhido] = useState<AcertoSugerido | null>(null);
 
   if (friend.isPending) return <Loading />;
   if (friend.isError) {
@@ -65,9 +68,15 @@ export function FriendPage({ me }: { me: Me }) {
     );
   }
 
-  const { person, balances, contexts, removed, removableGroups = [] } = friend.data;
+  const { person, balances, contexts, removed, friend: amigos, removableGroups = [] } = friend.data;
   const sugestao = sugestaoDeAcerto(me.id, person.id, contexts);
   const saldosAbertos = contexts.reduce((n, ctx) => n + ctx.balances.length, 0);
+  // um acerto por contexto em reais: é o que dá para pagar por Pix com o valor certo
+  const porPix = contexts.flatMap((ctx) => {
+    const acerto = sugestaoDeAcerto(me.id, person.id, [{ ...ctx, balances: ctx.balances.filter((m) => m.currency === "BRL") }]);
+    return acerto ? [{ acerto, nome: ctx.groupName ?? t.saldo.foraDeGrupo }] : [];
+  });
+  const rotuloPix = (a: AcertoSugerido) => a.toUserId === me.id ? tr("Receber por Pix", "Receive by Pix") : tr("Pagar por Pix", "Pay by Pix");
   const aReceber = balances.filter((m) => m.amountMinor > 0);
 
   function convidar() {
@@ -95,7 +104,7 @@ export function FriendPage({ me }: { me: Me }) {
               onSuccess: () => avisar("Amigo adicionado de volta."),
               onError: (error) => avisar(mensagemDe(error), { erro: true }),
             })}>{tr("Adicionar de volta", "Add back")}</Button>
-        ) : (
+        ) : amigos && (
           <Button variante="quieto" style={{ color: "var(--pagar)" }} icone={<UserMinus />}
             onClick={() => { setSelectedGroups([]); listAction.reset(); setRemoving(true); }}>
             {tr("Remover amigo", "Remove friend")}
@@ -166,21 +175,22 @@ export function FriendPage({ me }: { me: Me }) {
       </Sheet>
 
       {(!removed || saldosAbertos > 0) && <div className="pagina__bloco linha-acoes">
-        <Link className={classeBotao()} to={`/despesas/nova?amigo=${person.id}`}>
+        {amigos && <Link className={classeBotao()} to={`/despesas/nova?amigo=${person.id}`}>
           <span className="botao__icone" aria-hidden="true">
             <Plus />
           </span>
           {t.amigo.novaDespesa}
-        </Link>
+        </Link>}
         <Button variante="contorno" icone={<HandCoins />} onClick={() => setAcertando(true)}>
           {t.amigo.acertar}
         </Button>
-        <Link className={classeBotao({ variante: "contorno" })} to={`/ao-vivo/nova?amigo=${person.id}`}>
+        {porPix.length === 1 && <Button variante="contorno" icone={<QrCode />} onClick={() => setPix(porPix[0]!.acerto)}>{rotuloPix(porPix[0]!.acerto)}</Button>}
+        {amigos && <Link className={classeBotao({ variante: "contorno" })} to={`/ao-vivo/nova?amigo=${person.id}`}>
           <span className="botao__icone" aria-hidden="true">
             <Radio />
           </span>
           {t.aoVivo.botao}
-        </Link>
+        </Link>}
         {saldosAbertos > 1 && (
           <Button
             variante="contorno"
@@ -215,7 +225,7 @@ export function FriendPage({ me }: { me: Me }) {
             {t.whatsapp.lembrar}
           </a>
         )}
-        {person.registrationStatus !== "confirmed" && (
+        {amigos && person.registrationStatus !== "confirmed" && (
           <Button variante="whatsapp" icone={<MessageCircle />} onClick={convidar} ocupado={invite.isPending}>
             {person.registrationStatus === "invited" ? t.amigos.reenviar : t.amigos.convidar}
           </Button>
@@ -237,11 +247,20 @@ export function FriendPage({ me }: { me: Me }) {
               </li>
             ))}
           </ul>
+          {porPix.length > 1 && (
+            <div className="pagina__bloco linha-acoes">
+              {porPix.map(({ acerto, nome }) => (
+                <Button key={acerto.groupId ?? "fora"} variante="contorno" pequeno icone={<QrCode />} onClick={() => setPix(acerto)}>
+                  {rotuloPix(acerto)} · {nome}
+                </Button>
+              ))}
+            </div>
+          )}
         </>
       )}
 
       <div className="pagina__bloco linha-acoes">
-        {aReceber.length > 0 && person.registrationStatus === "confirmed" && (
+        {amigos && aReceber.length > 0 && person.registrationStatus === "confirmed" && (
           <Button
             variante="quieto"
             pequeno
@@ -252,17 +271,22 @@ export function FriendPage({ me }: { me: Me }) {
             {t.aviso.botao}
           </Button>
         )}
-        {person.registrationStatus !== "confirmed" && (
+        {friend.data.reopen && (
+          <Button variante="quieto" pequeno icone={<MessageCircle />} onClick={convidar} ocupado={invite.isPending}>
+            {t.amigos.novaSenha}
+          </Button>
+        )}
+        {amigos && person.registrationStatus !== "confirmed" && (
           <Button variante="quieto" pequeno onClick={() => setEditando(true)}>
             {t.amigo.editar}
           </Button>
         )}
-        <a className={classeBotao({ variante: "quieto", pequeno: true })} href={`/api/friends/${person.id}/export.csv`} download>
+        {amigos && <a className={classeBotao({ variante: "quieto", pequeno: true })} href={`/api/friends/${person.id}/export.csv`} download>
           <span className="botao__icone" aria-hidden="true">
             <Download />
           </span>
           {t.exportar.botao}
-        </a>
+        </a>}
       </div>
 
       <h3 className="pagina__secao-titulo">{t.amigo.despesas}</h3>
@@ -273,9 +297,13 @@ export function FriendPage({ me }: { me: Me }) {
           <p className="aviso" role="alert">{mensagemDe(expenses.error)}</p>
         </div>
       ) : expenses.data.expenses.length === 0 ? (
-        <EmptyState icone={<ReceiptText />} titulo={t.amigo.semDespesas}>
-          {t.amigo.semDespesasTexto}
-        </EmptyState>
+        friend.data.balances.length > 0 ? (
+          <p className="pagina__bloco texto-2">{t.amigo.despesasDeOutroGrupo}</p>
+        ) : (
+          <EmptyState icone={<ReceiptText />} titulo={t.amigo.semDespesas}>
+            {t.amigo.semDespesasTexto}
+          </EmptyState>
+        )
       ) : (
         <>
           <ExpenseRows expenses={expenses.data.expenses} people={expenses.data.people} me={me.id} />
@@ -283,17 +311,29 @@ export function FriendPage({ me }: { me: Me }) {
         </>
       )}
 
+      {pix && (
+        <PixSheet
+          other={person}
+          me={me.id}
+          debt={{ from: pix.fromUserId, to: pix.toUserId, amount: pix.amountMinor }}
+          // o servidor confere se o grupo já fechou; aqui basta saber de onde vem o saldo
+          group={pix.groupId ? { id: pix.groupId, name: porPix.find((p) => p.acerto.groupId === pix.groupId)?.nome ?? "", closed: false } : null}
+          current={porPix.some((p) => p.acerto.groupId === pix.groupId && p.acerto.toUserId === pix.toUserId && p.acerto.amountMinor === pix.amountMinor)}
+          close={() => setPix(null)}
+          register={() => { setEscolhido(pix); setPix(null); setAcertando(true); }}
+        />
+      )}
       <SettleSheet
         aberta={acertando}
-        aoFechar={() => setAcertando(false)}
+        aoFechar={() => { setAcertando(false); setEscolhido(null); }}
         pessoas={[{ ...me }, person]}
-        sugestao={sugestao ?? { fromUserId: me.id, toUserId: person.id, amountMinor: 0, currency: me.defaultCurrency, groupId: null }}
+        sugestao={escolhido ?? sugestao ?? { fromUserId: me.id, toUserId: person.id, amountMinor: 0, currency: me.defaultCurrency, groupId: null }}
         moedaPadrao={me.defaultCurrency}
       />
 
       <EditPersonSheet key={`${person.id}-${person.name}-${person.phone}`} aberta={editando} aoFechar={() => setEditando(false)} person={person} />
 
-      <Sheet aberta={convite !== null} aoFechar={() => setConvite(null)} titulo={t.amigos.conviteTitulo(person.name)}>
+      <Sheet aberta={convite !== null} aoFechar={() => setConvite(null)} titulo={convite?.kind === "reset" ? tr("Novo acesso para ", "New access for ") + person.name : t.amigos.conviteTitulo(person.name)}>
         {convite && (
           <div className="pilha pilha--folgada">
             <p className="texto-2">{convite.kind === "reset" ? t.amigos.resetTexto : t.amigos.conviteTexto}</p>

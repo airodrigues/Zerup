@@ -28,8 +28,9 @@ it("avisa uma vez, restringe a chave ao acerto atual e permite pagar e reabrir",
   const expense = (await call("POST","/api/expenses",{cookie,body:entry})).body.expense;
   const g = (await call("GET",path,{cookie})).body.group;
   const body = {close:true,version:g.version,debts:g.debts};
-  const read = (who:string, amount=3001) => call("POST",path+"/pix",{cookie:who,body:{from:me.id,to:bia.id,amount}});
-  expect((await read(cookie)).status).toBe(403);
+  const read = (who:string, amountMinor=3001) => call("POST","/api/payments/pix",{cookie:who,body:{groupId,amountMinor,
+    otherId:who===bia.cookie?me.id:bia.id,receiving:who===bia.cookie}});
+  expect((await read(cookie)).body).toEqual({onlyClosed:true});
   expect((await call("POST",path+"/closing",{cookie:caio.cookie,body})).status).toBe(403);
   expect((await call("POST",path+"/closing",{cookie,body:{...body,debts:[]}})).status).toBe(409);
   const closed = await call("POST",path+"/closing",{cookie,body});
@@ -40,7 +41,7 @@ it("avisa uma vez, restringe a chave ao acerto atual e permite pagar e reabrir",
   const alerts = async (who:string) => (await call("GET","/api/activity",{cookie:who})).body.items.filter((i:any)=>i.kind==="group_closed");
   expect(await alerts(cookie)).toHaveLength(1);
   expect(await alerts(caio.cookie)).toHaveLength(0);
-  expect((await read(caio.cookie)).status).toBe(403);
+  expect((await read(caio.cookie)).status).toBe(409);
   expect((await read(cookie)).body.code).toContain("540530.01");
   expect((await read(bia.cookie)).body.key).toBe(pix.key);
   expect((await call("POST","/api/expenses",{cookie,body:{...entry,guid:crypto.randomUUID()}})).status).toBe(409);
@@ -51,7 +52,8 @@ it("avisa uma vez, restringe a chave ao acerto atual e permite pagar e reabrir",
   expect((await call("PUT","/api/me/pix",{cookie:bia.cookie,body:null})).status).toBe(200);
   expect((await read(cookie,2001)).body).toBeNull();
   expect((await call("POST",path+"/closing",{cookie,body:{...body,close:false,version:closed.body.group.version}})).body.group.closedAt).toBeNull();
-  expect((await read(cookie,2001)).status).toBe(403);
+  await call("PUT","/api/me/pix",{cookie:bia.cookie,body:pix});
+  expect((await read(cookie,2001)).body).toEqual({onlyClosed:true});
 });
 
 it("preserva os destinatários dos demais Pix depois de um acerto parcial", async () => {

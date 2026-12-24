@@ -168,6 +168,7 @@ export const groupMembers = sqliteTable(
       .references(() => users.id),
     addedBy: text("added_by"),
     createdAt: integer("created_at").notNull(),
+    archivedAt: integer("archived_at"),
   },
   (t) => [uniqueIndex("group_members_pk").on(t.groupId, t.userId), index("group_members_user_idx").on(t.userId)],
 );
@@ -261,6 +262,10 @@ export const ACTIVITY_KINDS = [
   "group_joined",
   "group_closed",
   "reminder",
+  "payment_reported",
+  "payment_disputed",
+  "invite_accepted",
+  "join_requested",
 ] as const;
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];
 

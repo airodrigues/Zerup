@@ -174,7 +174,7 @@ export function LiveNewPage({ me }: { me: Me }) {
           />
           <SelectField rotulo={t.despesa.comQuem} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
             <option value="">{t.despesa.semGrupo}</option>
-            {groups.data!.groups.map((g) => (
+            {groups.data!.groups.filter((g) => !g.archived || g.id === groupId).map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>

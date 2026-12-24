@@ -40,7 +40,7 @@ meRoutes.post("/password", async (c) => {
     const ok =
       body.current !== undefined &&
       (await verifyPassword(body.current, { hash: u.passwordHash, salt: u.passwordSalt, iters: u.passwordIters }));
-    if (!ok) fail("forbidden", "A senha atual não confere.");
+    if (!ok) fail("forbidden", "O PIN atual não confere.");
   }
   const pw = await hashPassword(body.next, itersFromEnv(c.env));
   await c.var.db

@@ -3,8 +3,8 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Me } from "../../shared/schemas";
 import { api, mensagemDe } from "../api";
-import { useSessionChange, type InviteAccepted } from "../queries";
-import { Field } from "../ui/Field";
+import { useSessionChange } from "../queries";
+import { Field, NewPinFields } from "../ui/Field";
 import { Button } from "../ui/Button";
 
 type Purpose = "register" | "link" | "reset";
@@ -15,11 +15,12 @@ export function useAccessOptions() {
     queryFn: () => api<{ demo: boolean; google: boolean }>("/access/options"),
   });
 }
-export function EmailAccess({ purpose, back, invite }: {
+export function EmailAccess({ purpose, back, onLinked, withPin = purpose !== "link" }: {
   purpose: Purpose;
   back?: () => void;
-  /** Aceita o convite junto com o cadastro. `joined` roda antes de a sessão nova aparecer nas telas. */
-  invite?: { token: string; joined: (result: InviteAccepted) => void };
+  onLinked?: () => void;
+  /** Ao vincular o e-mail, cria também o PIN de quem ainda não tem. */
+  withPin?: boolean;
 }) {
   const [ticket, setTicket] = useState<Ticket>();
   const [email, setEmail] = useState("");
@@ -40,8 +41,7 @@ export function EmailAccess({ purpose, back, invite }: {
       if (!ticket) {
         setTicket(await api<Ticket>("/access/code", { body: { email, purpose } }));
       } else {
-        const path = invite ? "/invites/" + invite.token + "/accept" : "/access/confirm";
-        const result = await api<{ user?: Me; reset?: boolean }>(path, {
+        const result = await api<{ user?: Me; reset?: boolean }>("/access/confirm", {
           body: {
             id: ticket.id,
             code,
@@ -49,7 +49,7 @@ export function EmailAccess({ purpose, back, invite }: {
             password: password || undefined,
           },
         });
-        if (invite) invite.joined(result as InviteAccepted);
+        if (purpose === "link") onLinked?.();
         if (result.user) changed(result.user);
         else if (result.reset) setDone(true);
         setPassword("");
@@ -64,12 +64,12 @@ export function EmailAccess({ purpose, back, invite }: {
     return (
       <div className="pilha">
         <p role="status">
-          {tr("Senha alterada. Entre com a nova senha.", "Password changed. Sign in with your new password.")}
+          {tr("PIN alterado. Entre com o novo PIN.", "PIN changed. Sign in with your new PIN.")}
         </p>
         <Button onClick={back}>{tr("Voltar ao login", "Back to sign in")}</Button>
       </div>
     );
-  const Heading = purpose === "link" ? "h3" : invite ? "h2" : "h1";
+  const Heading = purpose === "link" ? "h3" : "h1";
   return (
     <form onSubmit={submit} className="pilha">
       <Heading>
@@ -77,7 +77,7 @@ export function EmailAccess({ purpose, back, invite }: {
           ? tr("Criar conta", "Create account")
           : purpose === "link"
             ? tr("Vincular e-mail", "Link email")
-            : tr("Recuperar senha", "Reset password")}
+            : tr("Recuperar PIN", "Reset PIN")}
       </Heading>
       {!ticket ? (
         <>
@@ -137,18 +137,8 @@ export function EmailAccess({ purpose, back, invite }: {
               onChange={(e) => setName(e.target.value)}
             />
           )}
-          {purpose !== "link" && (
-            <Field
-              rotulo={tr("Nova senha", "New password")}
-              type="password"
-              autoComplete="new-password"
-              ajuda={tr("Use pelo menos 10 caracteres.", "Use at least 10 characters.")}
-              minLength={10}
-              maxLength={200}
-              value={password}
-              required
-              onChange={(e) => setPassword(e.target.value)}
-            />
+          {withPin && (
+            <NewPinFields rotulo={purpose !== "reset" ? tr("Crie um PIN", "Create a PIN") : tr("Novo PIN", "New PIN")} aoMudar={setPassword} />
           )}
         </>
       )}
@@ -162,7 +152,7 @@ export function EmailAccess({ purpose, back, invite }: {
           {error}
         </p>
       )}
-      <Button type="submit" ocupado={busy}>
+      <Button type="submit" ocupado={busy} disabled={!!ticket && withPin && !password}>
         {ticket ? tr("Confirmar", "Confirm") : tr("Enviar código", "Send code")}
       </Button>
       {ticket && (

@@ -26,7 +26,7 @@ import { verifyPassword } from "../auth/password";
 import { clearAttempts, reserveAttempt } from "../auth/attempts";
 import { fail, readBody, type AppEnv } from "../lib/http";
 import { now } from "../lib/ids";
-import { pairBalances } from "../lib/ledger";
+import { erasurePlan } from "../lib/erasure";
 import { toMe } from "../lib/people";
 import { discard } from "./avatars";
 
@@ -83,6 +83,11 @@ privacy.get("/export", async (c) => {
   });
 });
 
+privacy.get("/erase", async (c) => {
+  const { removeIds: _, ...plan } = await erasurePlan(c.var.db, c.var.user.id);
+  return c.json(plan);
+});
+
 privacy.post("/erase", async (c) => {
   const u = c.var.user,
     id = u.id,
@@ -91,25 +96,20 @@ privacy.post("/erase", async (c) => {
     c,
     z.object({ password: z.string().min(1).max(200), confirm: z.literal("ZERUP") }),
   );
-  if (!u.passwordHash || !u.passwordSalt || !u.passwordIters) fail("forbidden", "Crie uma senha antes de excluir.");
+  if (!u.passwordHash || !u.passwordSalt || !u.passwordIters) fail("forbidden", "Crie um PIN antes de excluir.");
   await reserveAttempt(c, id);
   if (!(await verifyPassword(password, { hash: u.passwordHash, salt: u.passwordSalt, iters: u.passwordIters })))
-    fail("forbidden", "A senha atual não confere.");
+    fail("forbidden", "O PIN atual não confere.");
   await clearAttempts(c, id);
-  const [owner] = await db
-    .select({ id: groups.id })
-    .from(groups)
-    .where(and(eq(groups.createdBy, id), isNull(groups.deletedAt)))
-    .limit(1);
-  if (owner) fail("conflict", "Antes de excluir a conta, transfira a gestão ou exclua os grupos que você criou.");
-  const [pending] = await db
-    .select({ id: reports.id })
-    .from(reports)
-    .where(and(eq(reports.status, "pending"), or(eq(reports.payer, id), eq(reports.creditor, id))))
-    .limit(1);
-  if (pending || (await pairBalances(db, id)).some((p) => p.amountMinor !== 0))
+  const plan = await erasurePlan(db, id);
+  if (plan.transfer.length) fail("conflict", "Antes de excluir a conta, transfira a gestão dos grupos que têm outras pessoas com conta.");
+  if (plan.reports || plan.balances)
     fail("conflict", "Resolva os saldos e pagamentos pendentes antes de excluir.");
   const t = now();
+  // Contato que segue visível em um grupo de outras pessoas mantém o nome; o celular sai sempre.
+  const inUse = sql`EXISTS (SELECT 1 FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.user_id = users.id AND g.deleted_at IS NULL)
+    OR EXISTS (SELECT 1 FROM shares s JOIN expenses e ON e.id = s.expense_id JOIN groups g ON g.id = e.group_id
+      WHERE s.user_id = users.id AND g.deleted_at IS NULL)`;
   // A linha financeira permanece sem credenciais e não pode ser assumida por convite.
   await db.batch([
     db
@@ -151,6 +151,14 @@ privacy.post("/erase", async (c) => {
       .where(sql`instr(coalesce(default_split,''),${id})>0`),
     db.delete(groupMembers).where(eq(groupMembers.userId, id)),
     db.delete(friendships).where(or(eq(friendships.userA, id), eq(friendships.userB, id))),
+    ...plan.removeIds.map((groupId) =>
+      db.update(groups).set({ deletedAt: t, deletedBy: id, inviteCode: null, updatedAt: t }).where(eq(groups.id, groupId)),
+    ),
+    db.update(users).set({ phone: null }).where(and(eq(users.createdBy, id), eq(users.phoneLogin, false))),
+    db
+      .update(users)
+      .set({ name: sql`CASE WHEN ${inUse} THEN name ELSE 'Contato' END`, registrationStatus: "dummy" })
+      .where(and(eq(users.createdBy, id), isNull(users.accountId), isNull(users.erasedAt))),
   ]);
   await discard(c, u.avatarKey);
   deleteCookie(c, SESSION_COOKIE, { path: "/" });

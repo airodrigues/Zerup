@@ -13,7 +13,7 @@ import { api, ApiError } from "./api";
 import { useSessionChange } from "./queries";
 import { useToast } from "./ui/bits";
 import { Button, IconButton } from "./ui/Button";
-import { Field } from "./ui/Field";
+import { CurrentPinField } from "./ui/Field";
 import { Sheet } from "./ui/Sheet";
 
 type Key = { id: string; label: string; createdAt: number; lastUsedAt: number | null };
@@ -52,7 +52,7 @@ export function BiometricLogin({ disabled }: { disabled: boolean }) {
   );
 }
 
-function useKeys(id: string, enabled = true) {
+export function useKeys(id: string, enabled = true) {
   return useQuery({
     queryKey: queryKey(id), queryFn: () => api<Access>("/passkeys"), enabled,
     retry: false, staleTime: 0, gcTime: 0,
@@ -86,8 +86,7 @@ function Register({ id, confirm, added, another }: {
   });
   return (
     <div className="pilha">
-      {confirm && <Field rotulo={tr("Confirme seu PIN ou senha", "Confirm PIN or password")} type="password" value={current}
-        autoComplete="current-password" onChange={(e) => setCurrent(e.target.value)} />}
+      {confirm && <CurrentPinField valor={current} aoMudar={setCurrent} />}
       {enroll.isError && <p className="aviso pequeno" role="alert">{message(enroll.error)}</p>}
       <Button largo variante={another ? "contorno" : "cheio"} icone={<Fingerprint />}
         ocupado={enroll.isPending} disabled={confirm && !current} onClick={() => enroll.mutate()}>
@@ -104,7 +103,8 @@ export function BiometricOffer({ me }: { me: Me }) {
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(storage) === "1"; } catch { return false; }
   });
-  const eligible = supported && !dismissed && /^\/(grupos(\/[^/]+)?|amigos)$/.test(pathname);
+  // quem entrou só pelo link vê antes o cartão de salvar o acesso, sem uma folha na primeira tela
+  const eligible = supported && !dismissed && (!!me.email || !!me.phone) && /^\/(grupos(\/[^/]+)?|amigos)$/.test(pathname);
   const device = useQuery({
     queryKey: ["passkeys", "device", me.id], enabled: eligible,
     queryFn: () => platformAuthenticatorIsAvailable().catch(() => false), staleTime: Infinity,
@@ -161,7 +161,7 @@ export function BiometricSettings({ me }: { me: Me }) {
         <div className="pilha pilha--folgada">
           <p>{tr("A chave de", "The passkey for")} <strong>{target.label}</strong> {tr("criada em", "created on")} {date(target.createdAt)} {tr("deixará de funcionar no Zerup, inclusive nos aparelhos sincronizados.", "will stop working in Zerup on all synced devices.")}</p>
           <p className="pequeno texto-2">{tr("As sessões abertas continuam ativas. O gerenciador do aparelho pode manter uma cópia da chave.", "Open sessions remain active. Your device may keep a copy of the passkey.")}</p>
-          {!me.hasPassword && access.data?.keys.length === 1 && <p className="aviso">{tr("Sem senha e sem outra chave, você precisará de um novo link para entrar.", "Without a password or another key, you will need a new link to sign in.")}</p>}
+          {!me.hasPassword && access.data?.keys.length === 1 && <p className="aviso">{tr("Sem PIN e sem outra chave, você precisará de um novo link para entrar.", "Without a PIN or another key, you will need a new link to sign in.")}</p>}
           {remove.isError && <p className="aviso" role="alert">{message(remove.error)}</p>}
           <Button variante="perigo" largo ocupado={remove.isPending} onClick={() => remove.mutate(target.id)}>{tr("Remover chave", "Remove key")}</Button>
           <Button variante="quieto" largo onClick={() => setTarget(null)}>{tr("Cancelar", "Cancel")}</Button>

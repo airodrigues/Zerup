@@ -8,15 +8,17 @@ import type { SplitInput } from "./split";
 
 /** Regras de entrada compartilhadas entre a API (validação) e o app (tipos e formulários). */
 
-export const PASSWORD_MIN = 6;
-
 export const nameSchema = z
   .string()
   .transform((s) => s.trim().replace(/\s+/g, " "))
   .pipe(z.string().min(1).max(60));
 
-export const passwordSchema = z.string().min(PASSWORD_MIN).max(200);
-export const pinSchema = z.string().regex(/^[0-9]{6}$/, "O PIN precisa ter exatamente 6 números.");
+export const PIN_LENGTH = 4;
+/** Os que qualquer um tenta primeiro: repetidos, em sequência, em pares e a coluna do meio do teclado. */
+export const obviousPin = (pin: string) =>
+  /^(.)\1{3}$|^(..)\2$/.test(pin) || pin === "2580" || "01234567890".includes(pin) || "09876543210".includes(pin);
+/** O PIN da conta. Contas antigas ainda podem ter uma senha longa: o login aceita as duas. */
+export const pinSchema = z.string().regex(/^[0-9]{4}$/).refine((pin) => !obviousPin(pin));
 
 export const currencyCodeSchema = z.string().refine((c) => currencyOf(c) !== undefined);
 
@@ -24,7 +26,7 @@ export const setupSchema = z.object({
   token: z.string().min(1),
   name: nameSchema,
   phone: z.string(),
-  password: passwordSchema,
+  password: pinSchema,
 });
 
 export const loginSchema = z.object({
@@ -42,9 +44,8 @@ export const updateMeSchema = z
 export const changePasswordSchema = z.object({
   /** Dispensada para quem ainda não tem senha (entrou pelo link de convite). */
   current: z.string().min(1).max(200).optional(),
-  next: passwordSchema,
-  pin: z.boolean().optional(),
-}).refine((body) => !body.pin || pinSchema.safeParse(body.next).success, "O PIN precisa ter exatamente 6 números.");
+  next: pinSchema,
+});
 
 export const addPersonSchema = z.object({
   name: nameSchema,
@@ -55,9 +56,6 @@ export const updatePersonSchema = z
   .object({ name: nameSchema.optional(), phone: z.string().nullable().optional() })
   .refine((v) => v.name !== undefined || v.phone !== undefined);
 
-/** Senha das contas identificadas por e-mail. */
-export const EMAIL_PASSWORD_MIN = 10;
-export const emailPasswordSchema = z.string().min(EMAIL_PASSWORD_MIN).max(200);
 
 export type RegistrationStatus = "confirmed" | "invited" | "dummy";
 export type InviteKind = "invite" | "reset";
@@ -85,6 +83,8 @@ export type InviteInfo = {
   inviterName: string;
   groupName: string | null;
   trip: boolean;
+  /** O link basta para entrar. Falso quando a pessoa precisa de uma conta própria. */
+  direct: boolean;
 };
 
 export type InviteLink = {
@@ -267,6 +267,8 @@ export type GroupSummary = {
   /** Líquido de quem está logado neste grupo, por moeda. */
   myBalances: Money[];
   deletedAt: number | null;
+  /** Fora da lista principal, só para quem está logado. */
+  archived: boolean;
   version: number;
 };
 
@@ -291,15 +293,26 @@ export type GroupDetail = GroupSummary & {
   inviteCode: string | null;
   defaultSplit: SplitInput | null;
   members: (Person & { balances: Money[]; hasActivity: boolean })[];
-  /** Quem deve a quem dentro do grupo. */
+  /** Quem saiu do grupo e ainda aparece nos lançamentos. */
+  former: (Person & { balances: Money[] })[];
+  /** Quem deve a quem, só o que cabe a quem está logado resolver. */
   debts: DebtDto[];
+  /** Quem deve a quem no grupo inteiro, para consulta. */
+  transfers: DebtDto[];
 };
 
 export type FriendBalance = { person: Person; balances: Money[] };
 
 export type BalancesOverview = { friends: FriendBalance[]; totals: Money[] };
 
+/** O que impede a exclusão da conta e o que será excluído junto. */
+export type ErasurePlan = { transfer: { id: string; name: string }[]; remove: string[]; balances: boolean; reports: boolean };
+
 export type FriendDetail = {
+  /** Falso para quem só se conhece por um grupo. */
+  friend: boolean;
+  /** Quem convidou pode mandar um novo link: a pessoa entrou e não salvou e-mail nem biometria. */
+  reopen: boolean;
   removed: boolean;
   removableGroups: { id: string; name: string }[];
   person: Person;
@@ -320,7 +333,11 @@ export type ActivityKind =
   | "group_created"
   | "group_joined"
   | "group_closed"
-  | "reminder";
+  | "reminder"
+  | "payment_reported"
+  | "payment_disputed"
+  | "invite_accepted"
+  | "join_requested";
 
 export type ActivityData = {
   description?: string;
@@ -329,6 +346,8 @@ export type ActivityData = {
   groupName?: string;
   personName?: string;
   text?: string;
+  /** Pagamento informado a que o aviso se refere. */
+  report?: string;
 };
 
 export type ActivityItem = {

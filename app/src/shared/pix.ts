@@ -7,9 +7,12 @@ export const pixSchema = z.object({
   type: z.enum(pixTypes),
   key: z.string().trim().min(1).max(100),
   city: z.string().trim().min(2).max(60),
+  /** Mostrar também antes do fechamento e fora de grupo. Ausente nas chaves salvas quando isso não existia. */
+  anytime: z.boolean().optional(),
 });
 export type Pix = z.infer<typeof pixSchema>;
-export type PixPayment = { key: string; code: string } | null;
+/** `onlyClosed`: há chave, mas quem recebe só a mostra depois do fechamento do grupo. */
+export type PixPayment = { key: string; code: string } | { onlyClosed: true } | null;
 
 function validDocument(digits: string, size: number) {
   if (digits.length !== size || /^(\d)\1+$/.test(digits)) return false;

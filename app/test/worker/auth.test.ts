@@ -133,12 +133,12 @@ describe("perfil", () => {
     const cookie = await ownerCookie();
     const errada = await call("POST", "/api/me/password", {
       cookie,
-      body: { current: "naoehessa", next: "novasenha1" },
+      body: { current: "naoehessa", next: "6302" },
     });
     expect(errada.status).toBe(403);
     const ok = await call("POST", "/api/me/password", {
       cookie,
-      body: { current: OWNER.password, next: "novasenha1" },
+      body: { current: OWNER.password, next: "6302" },
     });
     expect(ok.status).toBe(200);
     expect((await call("GET", "/api/me", { cookie })).status).toBe(200);
@@ -146,7 +146,7 @@ describe("perfil", () => {
     const velha = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
     expect(velha.status).toBe(401);
     // volta ao estado inicial para os demais testes do arquivo
-    await call("POST", "/api/me/password", { cookie, body: { current: "novasenha1", next: OWNER.password } });
+    await call("POST", "/api/me/password", { cookie, body: { current: "6302", next: OWNER.password } });
     await clearAttempts();
   });
 });

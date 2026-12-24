@@ -10,10 +10,10 @@ it.each(["/api/setup/admin","/api/setup/recover","/api/admin/reset-test-data"])(
 it("aplica o mesmo limite ao conferir o PIN no login e na troca", async () => {
   const cookie = await ownerCookie();
   for (let i = 0; i < 5; i++) {
-    const res = await call("POST", "/api/me/password", { cookie, body: { current: "523946", next: "017260", pin: true } });
+    const res = await call("POST", "/api/me/password", { cookie, body: { current: "5239", next: "0172" } });
     expect(res.status).toBe(403);
   }
   expect((await call("POST", "/api/auth/login", { body: OWNER })).status).toBe(423);
-  expect((await call("POST", "/api/me/password", { cookie, body: { current: OWNER.password, next: "074351", pin: true } })).status).toBe(423);
+  expect((await call("POST", "/api/me/password", { cookie, body: { current: OWNER.password, next: "0743" } })).status).toBe(423);
   await clearAttempts();
 });

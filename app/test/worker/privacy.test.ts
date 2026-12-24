@@ -1,10 +1,10 @@
 import { it, expect } from "vitest";
-import { call, OWNER, ownerCookie } from "./helpers";
+import { addAndJoin, call, OWNER, ownerCookie } from "./helpers";
 
 it("protege a exportação, exige confirmação e revoga o acesso sem expor credenciais", async () => {
   await ownerCookie();
   const email = "conta@zerup.test",
-    password = "TesteZerup42!";
+    password = "4071";
   const t = (await call("POST", "/api/access/code", { body: { email, purpose: "register" } })).body;
   const { cookie } = await call("POST", "/api/access/confirm", {
     body: { id: t.id, code: t.demoCode, name: "Visitante", password },
@@ -29,7 +29,8 @@ it("protege a exportação, exige confirmação e revoga o acesso sem expor cred
 
 it("não deixa um grupo sem responsável ao excluir a conta", async () => {
   const cookie = await ownerCookie();
-  const group = await call("POST", "/api/groups", { cookie, body: { name: "Teste de gestão", memberIds: [] } });
+  const bia = await addAndJoin(cookie, { name: "Bia", phone: "11987652001" });
+  const group = await call("POST", "/api/groups", { cookie, body: { name: "Teste de gestão", memberIds: [bia.id] } });
   expect(group.status).toBe(200);
   const result = await call("POST", "/api/privacy/erase", {
     cookie,

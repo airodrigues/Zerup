@@ -2,7 +2,7 @@
 
 Aplicativo instalável para organizar despesas compartilhadas, dividir uma conta ao vivo e acompanhar acertos entre pessoas. O Zerup registra pagamentos informados pelos participantes. As transferências são feitas fora do aplicativo.
 
-**Estado atual** · Fases 1 a 7 integradas para avaliação local. O repositório é privado. Não há serviço público em produção.
+**Estado atual** · Em testes, em um ambiente de homologação separado. Ainda não há versão pública em produção.
 
 ## Executar a partir de uma cópia nova
 
@@ -45,3 +45,7 @@ npm run build
 ```
 
 A compilação normal substitui o conteúdo de `dist/`. Para uma prévia com códigos simulados, compile novamente com `npm run build -- --mode teste`. Veja as [instruções de operação](docs/DEPLOY_E_OPERACAO.md) para configurar a rede local.
+
+## Licença
+
+O código é aberto, sob a [licença MIT](LICENSE). As fontes e os ícones de terceiros mantêm as próprias licenças: [DM Sans](app/src/app/styles/dm-sans-LICENSE.txt), [Space Grotesk](prototipos/fase-3/assets/OFL-Space-Grotesk.txt) e [Lucide](prototipos/fase-3/assets/Lucide.txt).

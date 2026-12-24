@@ -1,10 +1,11 @@
 import { createECDH } from "node:crypto";
 import path from "node:path";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
-import { defineConfig } from "vitest/config";
+import { defineProject, defineConfig } from "vitest/config";
 
-export default defineConfig({
-  define: { __ZERUP_TEST__: "true" },
+/** `demo` liga os códigos simulados. Sem ele, os testes exercitam os caminhos que só existem no ar. */
+const project = (name: string, include: string[], demo: boolean) => defineProject({
+  define: { __ZERUP_TEST__: String(demo) },
   plugins: [
     cloudflareTest(async () => {
       const vapid = createECDH("prime256v1");
@@ -32,7 +33,17 @@ export default defineConfig({
     }),
   ],
   test: {
-    include: ["test/**/*.test.ts"],
+    name,
+    include,
     setupFiles: ["./test/worker/setup.ts"],
+  },
+});
+
+export default defineConfig({
+  test: {
+    projects: [
+      project("app", ["test/shared/**/*.test.ts", "test/worker/**/*.test.ts"], true),
+      project("producao", ["test/production/**/*.test.ts"], false),
+    ],
   },
 });

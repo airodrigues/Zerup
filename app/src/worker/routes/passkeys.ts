@@ -17,7 +17,7 @@ import { toMe } from "../lib/people";
 
 export const passkeyRoutes = new Hono<AppEnv>();
 const lifetime = 300;
-const badKey = "Não foi possível confirmar esta chave. Tente novamente ou use seu PIN ou senha.";
+const badKey = "Não foi possível confirmar esta chave. Tente novamente ou use seu PIN.";
 const base64 = z.string().min(1).max(16384).regex(/^[A-Za-z0-9_-]+$/);
 const credential = z.object({
   id: base64.max(1400), rawId: base64.max(1400), type: z.literal("public-key"),
@@ -85,10 +85,10 @@ passkeyRoutes.post("/register/options", requireUser, async (c) => {
   const u = c.var.user;
   if (await needsConfirmation(c)) {
     const { current } = await readBody(c, z.object({ current: z.string().max(200).optional() }));
-    if (!current || !u.passwordSalt || !u.passwordIters || !u.passwordHash) fail("forbidden", "Confirme seu PIN ou senha para continuar.");
+    if (!current || !u.passwordSalt || !u.passwordIters || !u.passwordHash) fail("forbidden", "Confirme seu PIN para continuar.");
     await reserveAttempt(c, u.id);
     if (!(await verifyPassword(current, { hash: u.passwordHash, salt: u.passwordSalt, iters: u.passwordIters }))) {
-      fail("forbidden", "Confira o PIN ou a senha atual.");
+      fail("forbidden", "O PIN atual não confere.");
     }
     await clearAttempts(c, u.id);
   }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY, PAYMENT_CATEGORY } from "../../shared/categories";
 import { formatMoney } from "../../shared/money";
+import { pixCode, pixSchema, type PixPayment } from "../../shared/pix";
 import { firstOccurrenceAfter } from "../../shared/recurrence";
 import {
   expenseInputSchema,
@@ -13,10 +14,11 @@ import {
 } from "../../shared/schemas";
 import { computeSplit, validatePaid, type SplitError } from "../../shared/split";
 import { requireUser } from "../auth/middleware";
-import { departures, reports, users, revisions, expenses, groups, groupMembers, shares, type ExpenseRow } from "../db/schema";
+import { activity, departures, reports, users, revisions, expenses, groups, groupMembers, shares, type ExpenseRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, sha256Hex } from "../lib/ids";
 import { recordActivity } from "../lib/activity";
+import { reserve } from "../lib/usage";
 import { pushCtx } from "../lib/push";
 import { todayInBrazil } from "../lib/recurrence";
 import { groupDebts, rowsOfGroup, expensesWithShares, isMember, memberIds, pairBalances, peopleByIds } from "../lib/ledger";
@@ -430,6 +432,33 @@ paymentRoutes.post("/", async (c) => {
 });
 
 /**
+ * Pix de um saldo em aberto entre quem pede e `otherId`, no grupo ou fora dele. A chave só sai
+ * para uma das duas partes e com o valor exato da dívida. Antes do fechamento, quem recebe
+ * precisa ter permitido.
+ */
+paymentRoutes.post("/pix", async (c) => {
+  const body = await readBody(c, z.object({
+    otherId: z.string().max(64), groupId: z.string().max(64).nullable(),
+    amountMinor: z.number().int().positive(), receiving: z.boolean(),
+  }));
+  const db = c.var.db;
+  const me = c.var.user.id;
+  const signed = body.receiving ? body.amountMinor : -body.amountMinor;
+  const owed = (await pairBalances(db, me)).some((p) =>
+    p.otherId === body.otherId && p.groupId === body.groupId && p.currency === "BRL" && p.amountMinor === signed);
+  if (!owed) fail("conflict", "O saldo mudou. Atualize os acertos.");
+  c.header("Cache-Control", "no-store");
+  const [receiver] = await db.select({ name: users.name, pix: users.pix }).from(users).where(eq(users.id, body.receiving ? me : body.otherId));
+  if (!receiver?.pix) return c.json<PixPayment>(null);
+  const pix = pixSchema.parse(JSON.parse(receiver.pix));
+  if (!body.receiving && !pix.anytime) {
+    const [group] = body.groupId ? await db.select({ closedAt: groups.closedAt }).from(groups).where(eq(groups.id, body.groupId)) : [];
+    if (!group?.closedAt) return c.json<PixPayment>({ onlyClosed: true });
+  }
+  return c.json<PixPayment>({ key: pix.key, code: pixCode(pix, receiver.name, body.amountMinor) });
+});
+
+/**
  * Acertar tudo com uma pessoa: um acerto para cada contexto (fora de grupo e cada
  * grupo) e moeda em que haja saldo entre os dois, deixando o saldo total em zero.
  */
@@ -505,6 +534,8 @@ paymentRoutes.post("/settle-all", async (c) => {
 
 async function reportPayment(c: Ctx, body: z.infer<typeof paymentInputSchema>) {
   const id = newId();
+  // Cada aviso notifica o credor: informar e cancelar em série não pode virar insistência.
+  await reserve(c, "report:" + body.fromUserId + ":" + body.toUserId, 20, 24 * 3600000);
   const previous = (await c.var.db.select().from(reports).where(eq(reports.guid,body.guid)))[0];
   if (previous && body.guid.startsWith("acerto-") && previous.payer===body.fromUserId && ["cancelled","disputed"].includes(previous.status)) {
     body = {...body,guid:newId()};
@@ -516,9 +547,28 @@ async function reportPayment(c: Ctx, body: z.infer<typeof paymentInputSchema>) {
   }).onConflictDoNothing().returning();
   if (!inserted.length) fail("conflict","Este pagamento já foi informado.");
   // Se o credor já registrou o mesmo acerto em paralelo, retire o aviso.
-  await c.var.db.update(reports).set({status:"confirmed",resolvedAt:now()}).where(and(eq(reports.id,id),
-    inArray(reports.guid,c.var.db.select({guid:expenses.guid}).from(expenses).where(eq(expenses.isPayment,true)))));
+  const settled = await c.var.db.update(reports).set({status:"confirmed",resolvedAt:now()}).where(and(eq(reports.id,id),
+    inArray(reports.guid,c.var.db.select({guid:expenses.guid}).from(expenses).where(eq(expenses.isPayment,true))))).returning();
+  if (!settled.length) await noticePayment(c, inserted[0]!, "payment_reported");
   return id;
+}
+
+/** O aviso não leva `groupId`: quem saiu do grupo continua tendo o que receber e pagar. */
+async function noticePayment(c: Ctx, p: typeof reports.$inferSelect, kind: "payment_reported" | "payment_disputed") {
+  const [group] = p.groupId ? await c.var.db.select({ name: groups.name }).from(groups).where(eq(groups.id, p.groupId)) : [];
+  await recordActivity(c.var.db, {
+    actorId: c.var.user.id,
+    kind,
+    recipients: [kind === "payment_reported" ? p.creditor : p.payer],
+    data: { costMinor: p.amount, currency: p.currency, report: p.id, ...(group ? { groupName: group.name } : {}) },
+  }, pushCtx(c));
+}
+
+/** Pagamento respondido deixa de ser novidade. Cancelado, o aviso some: não há o que confirmar. */
+async function closeNotice(c: Ctx, p: typeof reports.$inferSelect, cancelled: boolean) {
+  const notice = and(eq(activity.kind, "payment_reported"), sql`json_extract(${activity.data}, '$.report') = ${p.id}`);
+  if (cancelled) await c.var.db.delete(activity).where(and(notice, inArray(activity.userId, [p.payer, p.creditor])));
+  else await c.var.db.update(activity).set({ readAt: now() }).where(and(notice, eq(activity.userId, c.var.user.id), isNull(activity.readAt)));
 }
 
 paymentRoutes.get("/reports", async c => {
@@ -546,6 +596,8 @@ paymentRoutes.post("/reports/:id", async c => {
   if (status !== "confirmed") {
     const result = await db.update(reports).set({status,resolvedAt:now()}).where(condition).returning();
     if (!result.length) fail("conflict","Este pagamento já foi resolvido.");
+    await closeNotice(c, p, status==="cancelled");
+    if (status==="disputed") await noticePayment(c, p, "payment_disputed");
     return c.json({ok:true});
   }
   const group = p.groupId ? (await db.select().from(groups).where(eq(groups.id,p.groupId)))[0] : null;
@@ -569,6 +621,7 @@ paymentRoutes.post("/reports/:id", async c => {
     d1.prepare("UPDATE payment_reports SET status='confirmed',resolved_at=? WHERE id=? AND status='pending'").bind(t,p.id),
   ]);
   if (!result[0]?.meta.changes) fail("conflict","Este pagamento já foi resolvido.");
+  await closeNotice(c, p, false);
   await announce(c,id,"payment_created");
   return reply(c,id);
 });

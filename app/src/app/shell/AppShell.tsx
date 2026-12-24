@@ -27,8 +27,6 @@ export function AppShell({ me }: { me: Me }) {
   const [layout] = useLayout();
   const noGrupo = useMatch("/grupos/:id");
   const nosTotais = useMatch("/grupos/:id/totais");
-  const despesa = useMatch("/despesas/nova");
-  const editar = useMatch("/despesas/:id/editar");
   const telaLimpa = Boolean(noGrupo || (nosTotais && layout === "comanda"));
   const naoLidas = useActivity().data?.unread ?? 0;
   const fila = useOutbox(me.id);
@@ -57,7 +55,7 @@ export function AppShell({ me }: { me: Me }) {
     to === "/atividade" && naoLidas > 0 ? <span className="ponto" role="img" aria-label={t.feed.naoLidas(naoLidas)} /> : null;
   return (
     <AvatarContext.Provider value={avatars.data ?? {}}>
-    <div className={despesa || editar ? "casca casca--despesa" : telaLimpa ? "casca casca--grupo" : "casca"}>
+    <div className={telaLimpa ? "casca casca--grupo" : "casca"}>
       <header className="barra-topo">
         <Marca />
         <div className="barra-topo__fim">

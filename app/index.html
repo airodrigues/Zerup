@@ -11,19 +11,7 @@
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
-    <script>
-      // Tema e layout aplicados antes dos estilos, para a tela não piscar.
-      var t = null;
-      var l = null;
-      try {
-        t = localStorage.getItem("zerup-tema");
-        l = localStorage.getItem("zerup-layout");
-      } catch (e) {}
-      document.documentElement.dataset.layout = l === "pulso" ? "pulso" : "comanda";
-      if (t === "claro" || t === "escuro") document.documentElement.dataset.tema = t;
-      const dark = t === "escuro" || (t !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches);
-      document.documentElement.style.backgroundColor = dark ? "#141311" : "#f6f3ec";
-    </script>
+    <script src="/inicio.js"></script>
     <title>Zerup</title>
   </head>
   <body>

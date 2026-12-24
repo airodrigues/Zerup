@@ -20,11 +20,11 @@ O D1 usa o identificador local `local-zerup`. Banco, objetos e sessões ficam em
 - `GET /api/health` deve confirmar Worker e banco. `GET /api/setup/status` indica se falta instalar.
 - Para atualizar os tipos após mudanças de configuração, execute `npx wrangler types` com o ambiente local preparado.
 
-As migrações 0012 e 0013 precisam ser aplicadas nas duas bases locais, `state` e `state-teste`. A 0013 remove colunas de `users`.
+As migrações 0012 a 0014 precisam ser aplicadas nas duas bases locais, `state` e `state-teste`. A 0013 remove colunas de `users`.
 
 ## Limites
 
-Sem domínio, deploy, banco remoto, chaves de produção, envio push ou IA remota. A suíte gera chaves descartáveis e simula a leitura de recibos. Não publique esta configuração. Cadastro e recuperação funcionam com códigos simulados na prévia de teste. O envio real depende do serviço de e-mail.
+Sem domínio, deploy, banco remoto, chaves de produção, envio push ou IA remota. A suíte gera chaves descartáveis e simula a leitura de recibos. Não publique esta configuração. Cadastro e recuperação funcionam com códigos simulados na prévia de teste. O envio real depende de um domínio ativado na Cloudflare.
 
 ## Fases 4 a 7 · configuração local e serviços opcionais
 
@@ -38,6 +38,29 @@ npm run preview -- --mode teste --host IP_DA_REDE --port 5274 --strictPort
 
 Abra o endereço mostrado pelo Vite em um aparelho na mesma rede. As duas etapas usam o mesmo modo. A compilação de teste mostra códigos .test na resposta e abre métricas agregadas. Nunca distribuir esse artefato. Recompilar com npm run build para a versão normal.
 
-Na compilação normal, MAILER é um serviço privado que recebe POST /code com email, code, purpose, language e minutes em JSON. Responder 2xx ao aceitar. Não registrar o corpo. Sem o serviço, envio desativado. Cadastro, recuperação e aceite de convite por quem não tem conta respondem 503. Para habilitar Google, definir PUBLIC_ORIGIN HTTPS sem barra final, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET. Registrar o retorno /api/google/callback nessa origem. Configurações externas ainda não aplicadas.
+Na compilação normal, os códigos saem pela Cloudflare Email Sending (binding `EMAIL`, em `lib/mail.ts`) com o remetente de `MAIL_FROM`. Em desenvolvimento e na prévia, o Wrangler só simula: mostra o assunto com o código no terminal e grava a mensagem em `.wrangler/tmp/email`. No ar, o domínio do remetente precisa estar ativado em Email Sending e enviar a qualquer destinatário exige o plano Workers Paid, com 3.000 mensagens por mês para a conta Cloudflare inteira. Falhas aparecem no log só com o código do erro. Para habilitar Google, definir PUBLIC_ORIGIN HTTPS sem barra final, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET. Registrar o retorno /api/google/callback nessa origem. Configurações externas ainda não aplicadas.
 
 O painel /operacao requer OPS_TOKEN de pelo menos 32 caracteres fora dos testes. A chave é enviada como Bearer e permanece apenas em memória. A pessoa responsável por um grupo não ganha acesso técnico. MONTHLY_LIMITS pode definir cotas em JSON para mail, scan e live. Padrões provisórios de 1000, 300 e 500 solicitações por mês UTC, respectivamente. Zero desliga a operação. O painel alerta em 80%. Os contadores incluem reservas com falha e não medem cobrança, tráfego, banco ou armazenamento. Revisar limites antes do beta.
+
+## Cabeçalhos e verificação automática
+
+`public/_headers` define a política de segurança das páginas. Vale na compilação, na prévia e no ar, mas não em `npm run dev`. Script embutido no HTML é recusado: o ajuste inicial de tema fica em `public/inicio.js`. Ao usar um recurso externo novo, ajustar a política e conferir com `npm run build` e `npm run preview`.
+
+`.github/workflows/verificar.yml` roda tipos, testes, compilação, busca por códigos simulados no Worker e auditoria das dependências de produção em cada pull request e na main. As ações ficam fixadas pelo hash. O fluxo não publica nada nem usa segredos.
+
+`npm test` tem dois conjuntos. `app` roda com o modo de teste ligado e `producao`, em `test/production`, com ele desligado, para exercitar os caminhos que só existem no ar.
+
+## Homologação
+
+Ambiente `homologacao` em `wrangler.jsonc`, com app, banco e armazenamento próprios em https://zerup-teste.plumabyte.app. O remetente usa o subdomínio de teste: ativar o domínio principal criaria nele uma regra DMARC `p=reject`.
+
+1. `npx wrangler login`, aprovado por Alexandre no navegador.
+2. Uma vez: criar o D1 e o R2 `zerup-homologacao`, copiar o id do banco para `database_id` e ativar o envio com `npx wrangler email sending enable zerup-teste.plumabyte.app`.
+3. `npm run deploy:homologacao` recompila, recusa pacote com códigos simulados, aplica as migrações e publica.
+4. Uma vez, depois da primeira publicação: `npm run segredos:homologacao`. Os valores ficam em `app/.dev.vars.homologacao`, fora do Git. O arquivo contém o `OPS_TOKEN` do painel. O `SETUP_TOKEN` só é pedido em ambientes sem envio de e-mail e no modo de teste local.
+
+Os passos 1, 2 e 4 já foram feitos em 24/12/2026. Para atualizar o ambiente, basta o passo 3.
+
+`node scripts/homologacao.mjs simular` confere a publicação sem enviar nada. O cabeçalho `X-Robots-Tag: noindex` precisa sair de `public/_headers` no lançamento.
+
+Logo após publicar, alguns arquivos podem responder 500 por instantes enquanto a versão se propaga. Repetir antes de investigar. O navegador embutido do Claude não registra service worker em sites externos, então instalação e push devem ser conferidos em um navegador comum. A Cloudflare insere um script de estatísticas nas páginas do domínio, que a política de segurança bloqueia de propósito.

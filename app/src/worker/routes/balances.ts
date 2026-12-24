@@ -7,6 +7,7 @@ import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { now } from "../lib/ids";
 import { pairBalances, peopleByIds, toMoney } from "../lib/ledger";
 import { friendOf, friendVisibility, orderedPair, toPerson } from "../lib/people";
+import { canReopen } from "../lib/reach";
 
 export const balanceRoutes = new Hono<AppEnv>();
 
@@ -155,6 +156,8 @@ balanceRoutes.get("/friends/:id", requireUser, async (c) => {
 
   const body: FriendDetail = {
     person: toPerson(person),
+    friend: !!friend,
+    reopen: !!friend && (await canReopen(c, me, person)),
     removed: friend ? (me === friend.userA ? friend.hiddenA : friend.hiddenB) : false,
     removableGroups: person.createdBy === me && person.registrationStatus !== "confirmed" ? await removableGroups(c, id) : [],
     balances: toMoney(total),

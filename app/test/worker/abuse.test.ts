@@ -28,9 +28,9 @@ describe("tentativas de senha", () => {
 
   it("uma rede não testa contas sem limite", async () => {
     const seen: number[] = [];
-    for (let i = 0; i < 61; i++) seen.push((await login("pessoa" + i + "@zerup.test", "123456", "203.0.113.20")).status);
-    expect(seen.slice(0, 60).every((s) => s === 401)).toBe(true);
-    expect(seen[60]).toBe(423);
+    for (let i = 0; i < 31; i++) seen.push((await login("pessoa" + i + "@zerup.test", "123456", "203.0.113.20")).status);
+    expect(seen.slice(0, 30).every((s) => s === 401)).toBe(true);
+    expect(seen[30]).toBe(423);
     expect((await login("pessoa@zerup.test", "123456", "203.0.113.21")).status).toBe(401);
   });
 
@@ -41,8 +41,30 @@ describe("tentativas de senha", () => {
 
   it("muitas redes juntas não testam uma conta sem limite", async () => {
     const { email } = await register("Distribuído");
-    for (let i = 0; i < 30; i++) expect(await wrong(email, "203.0.113." + (100 + i), 1)).toEqual([401]);
+    for (let i = 0; i < 10; i++) expect(await wrong(email, "203.0.113." + (100 + i), 1)).toEqual([401]);
     expect(await wrong(email, "203.0.113.200", 1)).toEqual([423]);
+  });
+
+  it("depois de dez erros, a conta espera um dia, e não uma hora", async () => {
+    const { email } = await register("Espera");
+    for (let i = 0; i < 10; i++) await wrong(email, "203.0.113." + (60 + i), 1);
+    const locked = await login(email, PASSWORD, "198.51.100.8");
+    expect(locked.status).toBe(423);
+    expect(locked.body.retryAfterSeconds).toBeGreaterThan(23 * 3600);
+  });
+
+  it("quem criou senha longa antes do PIN continua entrando e pode trocar", async () => {
+    const { hashPassword } = await import("../../src/worker/auth/password");
+    const { id, email } = await register("Antiga");
+    const old = await hashPassword("senha-antiga-longa", 1000);
+    await db().prepare("UPDATE users SET password_hash=?, password_salt=?, password_iters=? WHERE id=?").bind(old.hash, old.salt, old.iters, id).run();
+    const entered = await login(email, "senha-antiga-longa", "203.0.113.80");
+    expect(entered.status).toBe(200);
+    const change = (next: string) => call("POST", "/api/me/password", { cookie: entered.cookie!, body: { current: "senha-antiga-longa", next } });
+    expect((await change("outra-senha-longa")).status).toBe(400);
+    expect((await change("1234")).status).toBe(400);
+    expect((await change("6302")).status).toBe(200);
+    expect((await login(email, "6302", "203.0.113.80")).status).toBe(200);
   });
 
   it("o bloqueio não revela se a conta existe", async () => {
@@ -54,8 +76,8 @@ describe("tentativas de senha", () => {
     const { email } = await register("Recupera");
     await wrong(email, "203.0.113.50", 6);
     const t = (await call("POST", "/api/access/code", { body: { email, purpose: "reset" } })).body;
-    await call("POST", "/api/access/confirm", { body: { id: t.id, code: t.demoCode, password: "senha-nova-123" }, ip: "203.0.113.50" });
-    expect((await login(email, "senha-nova-123", "203.0.113.50")).status).toBe(200);
+    await call("POST", "/api/access/confirm", { body: { id: t.id, code: t.demoCode, password: "6302" }, ip: "203.0.113.50" });
+    expect((await login(email, "6302", "203.0.113.50")).status).toBe(200);
   });
 });
 

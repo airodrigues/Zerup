@@ -20,11 +20,13 @@ export async function recordActivity(
     expenseId?: string | null;
     groupId?: string | null;
     data?: ActivityData;
+    /** Falso quando repetir no feed de quem agiu não informa nada. */
+    own?: boolean;
   },
   push?: PushCtx,
 ): Promise<void> {
   const t = now();
-  const ids = [...new Set([...fact.recipients, fact.actorId])];
+  const ids = [...new Set([...fact.recipients, ...(fact.own === false ? [] : [fact.actorId])])];
   const rows = ids.map((userId) =>
     db.insert(activity).values({
       id: newId(),

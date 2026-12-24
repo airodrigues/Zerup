@@ -9,7 +9,7 @@ import { fail, readBody, type AppEnv } from "../lib/http";
 import { clearAttempts, reserveAttempt } from "../auth/attempts";
 import { toMe } from "../lib/people";
 
-const BAD_CREDENTIALS = "Confira o e-mail ou celular e a senha ou o PIN.";
+const BAD_CREDENTIALS = "Confira o e-mail ou celular e o PIN.";
 
 export const authRoutes = new Hono<AppEnv>();
 

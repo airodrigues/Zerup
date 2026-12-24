@@ -8,6 +8,7 @@ import { google } from "./routes/google";
 import { avatarRoutes } from "./routes/avatars";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
+import { secureHeaders } from "hono/secure-headers";
 import { sameOriginWrites } from "./auth/middleware";
 import { getDb } from "./db/client";
 import { HttpError, type AppEnv } from "./lib/http";
@@ -29,6 +30,8 @@ import { setupRoutes } from "./routes/setup";
 
 const api = new Hono<AppEnv>();
 
+// As páginas recebem os cabeçalhos de public/_headers; a API nunca é página nem recurso de outro site.
+api.use(secureHeaders({ contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] }, xFrameOptions: "DENY" }));
 api.use(async (c, next) => {
   c.set("db", getDb(c.env));
   await next();

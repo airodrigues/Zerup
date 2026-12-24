@@ -14,8 +14,7 @@ body {
   background: var(--papel);
   color: var(--tinta);
   font-family: var(--fonte-texto);
-  font-size: 15px;
-  font-weight: 450;
+  font-size: 1rem;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -33,8 +32,8 @@ p {
 h1,
 h2 {
   font-family: var(--fonte-titulo);
-  font-weight: 750;
-  letter-spacing: -.03em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
@@ -51,8 +50,7 @@ h2 {
 h3 {
   font-size: 1.0625rem;
   line-height: 1.35;
-  font-weight: 750;
-  letter-spacing: -.03em;
+  font-weight: 650;
 }
 
 button,
@@ -68,7 +66,7 @@ button {
 }
 
 a {
-  color: var(--caneta-forte);
+  color: var(--caneta);
   text-underline-offset: 3px;
 }
 

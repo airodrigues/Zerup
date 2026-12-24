@@ -5,8 +5,7 @@
   justify-content: center;
   gap: var(--e2);
   min-height: 48px;
-  padding: 9px 18px;
-  font-size: 14px;
+  padding: 6px var(--e5);
   border: 2px solid transparent;
   border-radius: var(--raio-pilula);
   background: var(--caneta);
@@ -19,15 +18,14 @@
     background-color 120ms,
     transform 80ms;
 }
-.botao:hover:not(:disabled) {
-  box-shadow: 0 3px 8px #17084515;
-  transform: translateY(-1px);
+.botao:hover {
+  background: var(--caneta-forte);
 }
 .botao:active {
   transform: translateY(1px);
 }
 .botao[disabled] {
-  opacity: 0.42;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 .botao--largo {
@@ -35,23 +33,27 @@
 }
 .botao--contorno {
   background: transparent;
-  color: var(--caneta-forte);
-  border-color: var(--caneta-forte);
+  color: var(--caneta);
+  border-color: var(--caneta);
 }
 .botao--contorno:hover {
   background: var(--caneta-suave);
 }
 .botao--quieto {
-  background: var(--caneta-suave);
-  color: var(--caneta-forte);
+  background: transparent;
+  color: var(--caneta);
   padding: 0 var(--e3);
 }
 .botao--quieto:hover {
   background: var(--caneta-suave);
 }
 .botao--perigo {
-  background: var(--pagar);
-  color: var(--sobre-caneta);
+  background: transparent;
+  color: var(--pagar);
+  border-color: var(--pagar);
+}
+.botao--perigo:hover {
+  background: var(--pagar-suave);
 }
 .botao--pequeno {
   min-height: 36px;
@@ -97,32 +99,41 @@
 }
 
 /* ---------- Campo ---------- */
+.link-discreto {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta-2);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .campo {
   display: grid;
-  gap: 7px;
+  gap: 6px;
   min-width: 0;
 }
 .campo__rotulo {
-  font-weight: 550;
-  font-size: 14px;
+  font-weight: 650;
+  font-size: 0.9375rem;
 }
 .campo__entrada {
   width: 100%;
-  min-height: 46px;
+  min-height: 52px;
   min-width: 0;
-  padding: 9px 13px;
-  border: 1px solid var(--pauta-forte);
+  padding: 0 var(--e4);
+  border: 2px solid var(--pauta-forte);
   border-radius: var(--raio-controle);
   background: var(--folha);
-  font-size: 16px;
-  font-weight: 440;
+  font-size: 1.0625rem;
 }
 .campo__entrada::placeholder {
   color: var(--tinta-3);
 }
 .campo__entrada:focus {
   outline: none;
-  border-color: var(--caneta-forte);
+  border-color: var(--caneta);
   box-shadow: 0 0 0 3px var(--caneta-suave);
 }
 .campo--erro .campo__entrada {
@@ -225,7 +236,6 @@ select.campo__entrada {
   min-height: 68px;
   padding: var(--e3) var(--e4);
 }
-.caderneta > li + li,
 .caderneta__linha + .caderneta__linha {
   border-top: 1px solid var(--pauta);
 }
@@ -335,7 +345,7 @@ a.caderneta__linha:hover {
 .vazio__icone {
   width: 40px;
   height: 40px;
-  color: var(--caneta-forte);
+  color: var(--caneta);
 }
 
 /* ---------- Folha modal ---------- */
@@ -435,7 +445,7 @@ a.caderneta__linha:hover {
   width: 28px;
   height: 28px;
   border: 3px solid var(--pauta);
-  border-top-color: var(--caneta-forte);
+  border-top-color: var(--caneta);
   border-radius: 50%;
   animation: gira 700ms linear infinite;
 }
@@ -519,7 +529,7 @@ a.caderneta__linha:hover {
 .passos svg {
   width: 22px;
   height: 22px;
-  color: var(--caneta-forte);
+  color: var(--caneta);
 }
 
 /* ---------- Leitura de recibo: esperando e resultado ---------- */

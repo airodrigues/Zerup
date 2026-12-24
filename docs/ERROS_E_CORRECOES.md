@@ -92,3 +92,9 @@ A unicidade global impedia duas pessoas de terem o mesmo contato e revelava núm
 
 ## 23. Remoção de amigo só escondia a lista
 A amizade oculta continuava valendo como autorização. Para agir sobre outra pessoa, usar `canInvolve` ou `ensureNotRemoved`. `areFriends` serve apenas para consultar o histórico.
+
+## 24. Regra permitida pela API e bloqueada na tela
+O botão Sair do grupo reaproveitava a trava de remover outra pessoa e ficava desabilitado para quem tinha despesas. Ao mudar uma permissão no servidor, conferir na tela o caminho de quem a usa.
+
+## 25. Nome de quem saiu do grupo
+As telas montavam os nomes só com os participantes atuais, e um acerto com quem saiu apareceria como undefined. Usar também `former`, que traz quem saiu e ainda está nos lançamentos.

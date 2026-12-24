@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { pixCode, pixSchema } from "../../shared/pix";
 import { and, desc, eq, exists, gt, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import {
@@ -38,7 +37,7 @@ import { canInvolve } from "../lib/people";
 export const groupRoutes = new Hono<AppEnv>();
 groupRoutes.use(requireUser);
 
-function summary(g: GroupRow, memberCount: number, memberNames: string[], myBalances: GroupSummary["myBalances"]): GroupSummary {
+function summary(g: GroupRow, memberCount: number, memberNames: string[], myBalances: GroupSummary["myBalances"], archived: boolean): GroupSummary {
   return {
     id: g.id,
     name: g.name,
@@ -47,6 +46,7 @@ function summary(g: GroupRow, memberCount: number, memberNames: string[], myBala
     memberNames,
     myBalances,
     deletedAt: g.deletedAt,
+    archived,
     version: g.version,
   };
 }
@@ -84,12 +84,13 @@ async function detail(c: Ctx, g: GroupRow, rowsForClosing?: Awaited<ReturnType<t
   const requests = g.createdBy === c.var.user.id ? await db.select({ id: accessRequests.id, name: users.name, participant: accessRequests.participant })
     .from(accessRequests).innerJoin(users, eq(users.id, accessRequests.requester))
     .where(and(eq(accessRequests.groupId, g.id), gt(accessRequests.expiresAt, now()), or(eq(accessRequests.code,g.inviteCode ?? ""), inArray(accessRequests.inviteId, validInvites)))) : [];
+  const [mine] = await db.select({ at: groupMembers.archivedAt }).from(groupMembers).where(and(eq(groupMembers.groupId, g.id), eq(groupMembers.userId, c.var.user.id)));
   const outros = people
     .filter((p) => ids.includes(p.id) && p.id !== c.var.user.id)
     .map((p) => p.name)
     .sort((a, b) => a.localeCompare(b, "pt-BR"));
   return {
-    ...summary(g, ids.length, outros, toMoney(nets.get(c.var.user.id) ?? new Map())),
+    ...summary(g, ids.length, outros, toMoney(nets.get(c.var.user.id) ?? new Map()), !!mine?.at),
     closedAt: g.closedAt,
     creatorId: g.createdBy, autoJoin: g.autoJoin, requests,
     hasPending: debts.length > 0,
@@ -109,6 +110,8 @@ async function detail(c: Ctx, g: GroupRow, rowsForClosing?: Awaited<ReturnType<t
     members: people.filter((p) => ids.includes(p.id)).map((p) => ({
       ...p, balances: toMoney(nets.get(p.id) ?? new Map()), hasActivity: involved.has(p.id),
     })),
+    former: people.filter((p) => !ids.includes(p.id) && involved.has(p.id)).map((p) => ({ ...p, balances: toMoney(nets.get(p.id) ?? new Map()) })),
+    transfers: debts,
     debts: debts.filter(d => d.from === c.var.user.id || d.to === c.var.user.id || (g.createdBy === c.var.user.id && people.some(p => (p.id === d.from || p.id === d.to) && p.registrationStatus !== "confirmed"))),
   };
 }
@@ -117,7 +120,7 @@ groupRoutes.get("/", async (c) => {
   const db = c.var.db;
   const me = c.var.user.id;
   const rows = await db
-    .select({ group: groups, member: groupMembers.userId })
+    .select({ group: groups, member: groupMembers.userId, archivedAt: groupMembers.archivedAt })
     .from(groups)
     .leftJoin(groupMembers, and(eq(groupMembers.groupId, groups.id), eq(groupMembers.userId, me)))
     .where(eq(groupMembers.userId, me))
@@ -140,7 +143,7 @@ groupRoutes.get("/", async (c) => {
     myNets.set(r.groupId, byCur);
   }
 
-  const toSummary = (r: typeof rows[number]) => summary(r.group, counts.get(r.group.id) ?? 0, names.get(r.group.id) ?? [], toMoney(myNets.get(r.group.id) ?? new Map()));
+  const toSummary = (r: typeof rows[number]) => summary(r.group, counts.get(r.group.id) ?? 0, names.get(r.group.id) ?? [], toMoney(myNets.get(r.group.id) ?? new Map()), r.archivedAt !== null);
   const all = rows.filter(r => r.member).map(toSummary);
   return c.json({ groups: all.filter((g) => g.deletedAt === null), deleted: all.filter((g) => g.deletedAt !== null) });
 });
@@ -373,6 +376,15 @@ groupRoutes.post("/:id/restore", async (c) => {
   return c.json({ group: await detail(c, updated[0]!) });
 });
 
+/** Arquivar é pessoal: organiza a lista de quem pediu, sem mudar o grupo, os saldos nem os avisos. */
+groupRoutes.put("/:id/archive", async (c) => {
+  const g = await loadGroup(c, { allowDeleted: true });
+  const { archived } = await readBody(c, z.object({ archived: z.boolean() }));
+  await c.var.db.update(groupMembers).set({ archivedAt: archived ? now() : null })
+    .where(and(eq(groupMembers.groupId, g.id), eq(groupMembers.userId, c.var.user.id)));
+  return c.json({ ok: true });
+});
+
 /* ---------- Notas do grupo ---------- */
 
 groupRoutes.put("/:id/notes", async (c) => {
@@ -424,22 +436,6 @@ groupRoutes.delete("/:id/invite-link", async (c) => {
   await c.var.db.delete(accessRequests).where(and(eq(accessRequests.groupId, g.id), isNull(accessRequests.participant)));
   const updated = await c.var.db.update(groups).set({ inviteCode: null, inviteExpiresAt: null, autoJoin: false }).where(eq(groups.id, g.id)).returning();
   return c.json({ group: await detail(c, updated[0]!) });
-});
-
-// Só os dois participantes de um acerto em aberto podem consultar o Pix.
-groupRoutes.post("/:id/pix", async (c) => {
-  const g = await loadGroup(c);
-  const body = await readBody(c, z.object({ from: z.string(), to: z.string(), amount: z.number().int().positive() }));
-  if (g.closedAt === null || ![body.from, body.to].includes(c.var.user.id)) fail("forbidden", "Pix indisponível.");
-  const debts = groupDebts(await rowsOfGroup(c.var.db, g.id), g.simplifyByDefault);
-  if (!debts.some(d => d.currency === "BRL" && d.from === body.from && d.to === body.to && d.amount === body.amount)) {
-    fail("conflict", "O saldo mudou. Atualize os acertos.");
-  }
-  const [receiver] = await c.var.db.select({ name: users.name, pix: users.pix }).from(users).where(eq(users.id, body.to));
-  c.header("Cache-Control", "no-store");
-  if (!receiver?.pix) return c.json(null);
-  const pix = pixSchema.parse(JSON.parse(receiver.pix));
-  return c.json({ key: pix.key, code: pixCode(pix, receiver.name, body.amount) });
 });
 
 groupRoutes.post("/:id/closing", async (c) => {
@@ -510,19 +506,9 @@ groupRoutes.post("/:id/transfer", async c => {
   return c.json({ ok:true });
 });
 
-groupRoutes.post("/:id/requests/:requestId", async c => {
-  const g = await loadGroup(c);
-  requireCreator(c, g);
-  const { approve } = await readBody(c, z.object({ approve: z.boolean() }));
+/** Inclui quem pediu acesso. Com `participant`, a pessoa assume o lugar daquele contato, só neste grupo. */
+export async function admit(c: Ctx, g: GroupRow, request: typeof accessRequests.$inferSelect, approver: string) {
   const db = c.var.db;
-  const match = and(eq(accessRequests.id,c.req.param("requestId")),eq(accessRequests.groupId,g.id));
-  const [request] = await db.select().from(accessRequests).where(match);
-  if (!request) fail("not_found", "Pedido indisponível.");
-  if (!approve) {
-    if (request.inviteId) await db.update(invites).set({usedAt:now()}).where(eq(invites.id,request.inviteId));
-    await db.delete(accessRequests).where(match);
-    return c.json({ ok: true });
-  }
   const t = now();
   const { requester, participant, inviteId } = request;
   if (request.expiresAt <= t || await isMember(db,g.id,requester))
@@ -535,7 +521,7 @@ groupRoutes.post("/:id/requests/:requestId", async c => {
       SELECT 1 FROM invites i JOIN users u ON u.id=i.user_id JOIN group_members m ON m.user_id=u.id
       WHERE i.id=a.invite_id AND i.group_id=g.id AND i.user_id=a.participant AND m.group_id=g.id
       AND i.used_at IS NULL AND i.expires_at>?5 AND u.account_id IS NULL)))`;
-  const args = [request.id, g.id, requester, c.var.user.id, t];
+  const args = [request.id, g.id, requester, approver, t];
   if (participant && (await db.select().from(departures).where(and(eq(departures.groupId,g.id),eq(departures.userId,requester)))).length) fail("conflict","Esta conta já possui histórico no grupo.");
   const statements = [
     d1.prepare("INSERT INTO group_members(group_id,user_id,added_by,created_at) SELECT ?2,?3,?4,?5 WHERE "+guard).bind(...args),
@@ -556,5 +542,21 @@ groupRoutes.post("/:id/requests/:requestId", async c => {
   if (!result[0]?.meta.changes) fail("conflict","O convite não é mais válido.");
   await recordActivity(db, { actorId: requester, kind:"group_joined", groupId:g.id,
     recipients:await memberIds(db,g.id), data:{groupName:g.name} }, pushCtx(c));
+}
+
+groupRoutes.post("/:id/requests/:requestId", async c => {
+  const g = await loadGroup(c);
+  requireCreator(c, g);
+  const { approve } = await readBody(c, z.object({ approve: z.boolean() }));
+  const db = c.var.db;
+  const match = and(eq(accessRequests.id,c.req.param("requestId")),eq(accessRequests.groupId,g.id));
+  const [request] = await db.select().from(accessRequests).where(match);
+  if (!request) fail("not_found", "Pedido indisponível.");
+  if (!approve) {
+    if (request.inviteId) await db.update(invites).set({usedAt:now()}).where(eq(invites.id,request.inviteId));
+    await db.delete(accessRequests).where(match);
+    return c.json({ ok: true });
+  }
+  await admit(c, g, request, c.var.user.id);
   return c.json({ ok: true });
 });

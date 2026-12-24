@@ -61,7 +61,7 @@ export function PersonalInviteSheet({ group, person, close }: {
             <p>{link.person.name} {tr("já faz parte de", "already belongs to")} <strong>{group.name}</strong>. {existing
               ? tr("O link abre o grupo com a conta que essa pessoa já usa.", "This link opens the group with their existing account.")
               : tr("Você já pode dividir despesas com essa pessoa.", "You can already share expenses with this person.")}</p>
-            {!existing && <p className="texto-2 pequeno">{tr("Envie só para essa pessoa. O link vale por 7 dias. Confirme a identidade antes de aprovar o pedido.", "Only send this to the intended recipient. The link expires in 7 days. Check their identity before approval.")}</p>}
+            {!existing && <p className="texto-2 pequeno">{tr("A pessoa entra com um toque, sem senha. O link vale uma vez, por 7 dias. Mande no privado: quem abrir primeiro entra no lugar dela.", "One tap to join, no password. Single use, expires in 7 days. Send it privately: whoever opens it first joins in their place.")}</p>}
             <div className="pilha">
               <a className={classeBotao({ largo: true })} target="_blank" rel="noreferrer" href={link.whatsappUrl}>
                 <MessageCircle size={20} /> {tr("Abrir no WhatsApp", "Open WhatsApp")}
@@ -79,7 +79,7 @@ export function PersonalInviteSheet({ group, person, close }: {
             {person ? (
               <p>{existing ? tr("Compartilhe o endereço do grupo. A pessoa usa a conta que já tem.", "Share the group link. The recipient can use their existing account.")
                 : active ? tr("O convite está pendente. Gerar outro link invalida o anterior.", "This invitation is pending. A new link replaces the previous one.")
-                : tr("Você precisará aprovar a vinculação ao histórico desta pessoa.", "You will need to approve access to this person's history.")}</p>
+                : tr("A pessoa entra com um toque e vê as despesas já lançadas no nome dela.", "They join with one tap and see the expenses already added for them.")}</p>
             ) : (
               <>
                 <p>{tr("Adicione alguém ao grupo", "Add someone to the group")} <strong>{group.name}</strong> {tr("e envie o convite pelo WhatsApp.", "and send the invitation via WhatsApp.")}</p>
@@ -88,7 +88,7 @@ export function PersonalInviteSheet({ group, person, close }: {
                   <PhoneField rotulo={tr("Celular (opcional)", "Phone number (optional)")} autoComplete="off" valor={phone} aoMudar={(v) => { setInvalid(false); setPhone(v); }}
                     erro={invalid ? t.campos.celularInvalido : null} />
                 </div>
-                <p className="pequeno texto-2">{tr("Quem receber o convite poderá solicitar acesso com uma conta nova ou existente.", "The recipient can request access with a new or existing account.")}</p>
+                <p className="pequeno texto-2">{tr("Quem receber o convite entra direto no grupo, sem criar senha.", "The recipient joins the group directly, without a password.")}</p>
               </>
             )}
             {create.isError && <p role="alert" className="aviso">{mensagemDe(create.error)}</p>}

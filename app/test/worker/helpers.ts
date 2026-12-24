@@ -40,9 +40,9 @@ export async function call<T = any>(
 }
 
 /** Senha das contas criadas por e-mail nos testes. */
-export const PASSWORD = "segredo-longo-1";
+export const PASSWORD = "4071";
 
-export const OWNER = { name: "Alê", phone: "11987650001", password: "segredo1" };
+export const OWNER = { name: "Alê", phone: "11987650001", password: "7391" };
 
 /** Cria o dono (se ainda não existir) e devolve o cookie de sessão dele. */
 export async function ownerCookie(): Promise<string> {
@@ -57,11 +57,19 @@ export async function ownerCookie(): Promise<string> {
   return res.cookie!;
 }
 
-/** Confirma um e-mail fictício e devolve o que as telas de cadastro e de convite enviam. */
-export async function emailTicket(email = crypto.randomUUID() + "@zerup.test") {
+/** Vincula um e-mail fictício e um PIN a quem entrou só pelo link. Devolve o e-mail. */
+export async function saveAccess(cookie: string, password = PASSWORD) {
+  const { email, ...ticket } = await emailTicket(undefined, "link", cookie);
+  const res = await call("POST", "/api/access/confirm", { cookie, body: { ...ticket, password } });
+  if (res.status !== 200) throw new Error("vínculo falhou: " + res.status + " " + JSON.stringify(res.body));
+  return email;
+}
+
+/** Confirma um e-mail fictício e devolve o que as telas de cadastro e de vínculo enviam. */
+export async function emailTicket(email = crypto.randomUUID() + "@zerup.test", purpose = "register", cookie?: string) {
   // Cada pessoa cadastra do seu aparelho: o limite por IP não pode misturar o elenco do teste.
   const ip = "2001:db8:" + crypto.randomUUID().slice(0, 4) + ":" + crypto.randomUUID().slice(0, 4) + "::1";
-  const res = await call("POST", "/api/access/code", { body: { email, purpose: "register" }, ip });
+  const res = await call("POST", "/api/access/code", { cookie, body: { email, purpose }, ip });
   if (res.status !== 200) throw new Error("código falhou: " + res.status + " " + JSON.stringify(res.body));
   return { email, id: res.body.id as string, code: res.body.demoCode as string };
 }
@@ -88,12 +96,9 @@ export async function addAndJoin(
   const id = added.body.person.id as string;
   const inv = await call("POST", "/api/people/" + id + "/invite", { cookie: inviterCookie });
   const token = (inv.body.url as string).split("/").pop()!;
-  const { email, ...ticket } = await emailTicket();
-  const acc = await call("POST", "/api/invites/" + token + "/accept", {
-    body: { ...ticket, name: person.name, password: person.password ?? PASSWORD },
-  });
+  const acc = await call("POST", "/api/invites/" + token + "/accept", { body: {} });
   if (acc.status !== 200) throw new Error("aceite falhou: " + acc.status + " " + JSON.stringify(acc.body));
-  return { id, cookie: acc.cookie!, email };
+  return { id, cookie: acc.cookie!, email: await saveAccess(acc.cookie!, person.password ?? PASSWORD) };
 }
 
 export const db = () => env.DB;

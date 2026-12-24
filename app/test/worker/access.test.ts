@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { call, ownerCookie } from "./helpers";
 
 const email = "ana@zerup.test";
-const password = "TesteZerup!42";
+const password = "4071";
 const code = (purpose: string, cookie?: string) =>
   call("POST", "/api/access/code", { body: { email, purpose }, cookie });
 const confirm = (ticket: any, cookie?: string) =>
@@ -23,7 +23,7 @@ it("cadastro por e-mail, uso único, login sem celular e recuperação invalidam
   expect(
     (
       await call("POST", "/api/access/confirm", {
-        body: { id: reset.id, code: reset.demoCode, password: "OutraSenha123!" },
+        body: { id: reset.id, code: reset.demoCode, password: "6302" },
       })
     ).body.reset,
   ).toBe(true);

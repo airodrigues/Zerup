@@ -35,15 +35,14 @@ it("revogar o link invalida pedidos pendentes e o próximo link pode aceitar ent
   expect((await get(b.cookie)).inviteCode).toBeNull();
 });
 
-it("uma conta existente assume somente a participação indicada após aprovação", async () => {
+it("uma conta existente assume na hora somente a participação indicada", async () => {
   const {cookie,b,path,get} = await scenario(3);
   const invite = await call("POST",path+"/personal-invites",{cookie,body:{name:"Beatriz"}});
   expect(invite.status).toBe(200);
   const token = invite.body.url.split("/").pop();
   const accept = () => call("POST","/api/invites/"+token+"/accept",{cookie:b.cookie,body:{}});
-  expect((await accept()).status).toBe(202);
-  const req = (await get()).requests[0];
-  expect((await call("POST",path+"/requests/"+req.id,{cookie,body:{approve:true}})).status).toBe(200);
+  expect((await accept()).status).toBe(200);
+  expect((await get()).requests).toEqual([]);
   const ids = (await get(b.cookie)).members.map((m:any)=>m.id);
   expect(ids).toContain(b.id);
   expect(ids).not.toContain(invite.body.person.id);

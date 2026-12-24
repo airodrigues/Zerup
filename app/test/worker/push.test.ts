@@ -236,7 +236,7 @@ describe("envio", () => {
 
     const meu = await aparelho("https://fcm.googleapis.com/fcm/send/meu");
     await call("POST", "/api/push/subscribe", { cookie: ale.cookie, body: meu.sub });
-    const outroLogin = await call("POST", "/api/auth/login", { body: { phone: "11987650001", password: "segredo1" } });
+    const outroLogin = await call("POST", "/api/auth/login", { body: { phone: "11987650001", password: "7391" } });
     const outro = await aparelho("https://fcm.googleapis.com/fcm/send/outro-aparelho");
     await call("POST", "/api/push/subscribe", { cookie: outroLogin.cookie, body: outro.sub });
 

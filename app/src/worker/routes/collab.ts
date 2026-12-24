@@ -50,7 +50,10 @@ collabRoutes.post("/group-invites/:code/join", requireUser, async (c) => {
   if (!current.includes(me.id)) {
     const t = now();
     if (!g.autoJoin) {
-      await db.insert(accessRequests).values({ id: newId(), groupId: g.id, requester: me.id, code: g.inviteCode, expiresAt: g.inviteExpiresAt! }).onConflictDoNothing();
+      const added = await db.insert(accessRequests).values({ id: newId(), groupId: g.id, requester: me.id, code: g.inviteCode, expiresAt: g.inviteExpiresAt! }).onConflictDoNothing().returning();
+      if (added.length) {
+        await recordActivity(db, { actorId: me.id, kind: "join_requested", recipients: [g.createdBy], groupId: g.id, data: { groupName: g.name }, own: false }, pushCtx(c));
+      }
       return c.json({ groupId: g.id, pending: true }, 202);
     }
     await db.batch([
