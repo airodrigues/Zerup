@@ -1,8 +1,16 @@
 # Zerup by PlumaByte
 
-Aplicativo instalável para organizar despesas compartilhadas, dividir uma conta ao vivo e acompanhar acertos entre pessoas. O Zerup registra pagamentos informados pelos participantes. As transferências são feitas fora do aplicativo.
+No fim de um jantar, uma pessoa paga a conta inteira. Duas dividiram uma entrada e cada uma pediu um prato diferente. O Zerup permite organizar os itens em uma comanda compartilhada e acompanhar quanto cada pessoa deve.
 
-**Estado atual** · Fases 1 a 7 integradas para avaliação local. O repositório é privado. Não há serviço público em produção.
+**React · TypeScript · Hono · Drizzle ORM · Cloudflare D1**
+
+## Da comanda ao acerto
+
+1. Registre os itens na [comanda do grupo](app/src/app/routes/GroupComanda.tsx).
+2. Consulte a [despesa](app/src/app/routes/ExpensePage.tsx) e acompanhe os saldos entre os participantes.
+3. Faça a transferência fora do aplicativo e registre o acerto. O Zerup não movimenta dinheiro.
+
+**Disponibilidade** — As fases 1 a 7 estão integradas para avaliação local. Não há serviço público em produção.
 
 ## Executar a partir de uma cópia nova
 
@@ -45,3 +53,7 @@ npm run build
 ```
 
 A compilação normal substitui o conteúdo de `dist/`. Para uma prévia com códigos simulados, compile novamente com `npm run build -- --mode teste`. Veja as [instruções de operação](docs/DEPLOY_E_OPERACAO.md) para configurar a rede local.
+
+---
+
+[Mais projetos de Alexandre Iglesias Rodrigues](https://github.com/airodrigues)
