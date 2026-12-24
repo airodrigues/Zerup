@@ -66,6 +66,17 @@ Workers Builds liga o repositório ao app `zerup-homologacao` desde 24/12/2026. 
 
 Configuração em Settings → Builds: branch `main`, build command vazio, deploy command `npm run deploy:homologacao`, path `/app`, Preview builds desligado, variável de build `NODE_VERSION=26` e token próprio, com D1 em Edit. Os segredos do app continuam na Cloudflare e não passam pelo GitHub.
 
-`node scripts/homologacao.mjs simular` confere a publicação sem enviar nada. O cabeçalho `X-Robots-Tag: noindex` precisa sair de `public/_headers` no lançamento.
+`node scripts/ambiente.mjs simular homologacao` confere a publicação sem enviar nada. O cabeçalho `X-Robots-Tag: noindex` precisa sair de `public/_headers` no lançamento.
 
 Logo após publicar, alguns arquivos podem responder 500 por instantes enquanto a versão se propaga. Repetir antes de investigar. O navegador embutido do Claude não registra service worker em sites externos, então instalação e push devem ser conferidos em um navegador comum. A Cloudflare insere um script de estatísticas nas páginas do domínio, que a política de segurança bloqueia de propósito.
+
+## Produção
+
+Ambiente `producao` em `wrangler.jsonc`, com app, banco e armazenamento `zerup-producao`, em https://zerup.plumabyte.app. O `zerup-redireciona` (`src/redirect`, `wrangler.redireciona.jsonc`) leva zerup.plumabyte.com para o .app, porque sessão, biometria e app instalado pertencem a um endereço só.
+
+- Contém dados de verdade. Não usar para teste nem consultar conteúdo do banco.
+- A `main` publica sozinha só na homologação. A produção é manual: validar em zerup-teste e então `npm run deploy:producao`. O comando recusa cópia com mudanças ou diferente da `main` do GitHub, aplica as migrações e publica o app e o redirecionamento.
+- Os segredos ficam em `app/.dev.vars.producao`, fora do Git, gravados uma vez com `npm run segredos:producao`. Trocar as chaves VAPID desliga as notificações de todos os aparelhos.
+- As cotas são as padrão de `lib/usage.ts`. O e-mail é dividido com os outros apps da conta.
+- Na homologação, o app instalado se chama Zerup Teste.
+- Voltar atrás: `npx wrangler rollback --env producao` troca o código, mas não desfaz migração. Antes de migração que apague dados, exportar o banco.

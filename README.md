@@ -10,7 +10,7 @@ No fim de um jantar, uma pessoa paga a conta inteira. Duas dividiram uma entrada
 2. Consulte a [despesa](app/src/app/routes/ExpensePage.tsx) e acompanhe os saldos entre os participantes.
 3. Faça a transferência fora do aplicativo e registre o acerto. O Zerup não movimenta dinheiro.
 
-**Disponibilidade** — Em testes, em um ambiente de homologação separado. Ainda não há versão pública em produção.
+**Disponibilidade** — Em uso por um grupo pequeno, em fase inicial. Ainda não há lançamento público.
 
 ## Executar a partir de uma cópia nova
 

@@ -44,6 +44,26 @@
         // O endereço é público: cotas pequenas limitam o gasto se alguém o descobrir.
         "MONTHLY_LIMITS": "{\"mail\":200,\"scan\":60,\"live\":100}"
       }
+    },
+    // Dados de verdade. Publicar com npm run deploy:producao, só a partir da main. As cotas são as padrão, de lib/usage.ts.
+    "producao": {
+      "name": "zerup-producao",
+      "routes": [{ "pattern": "zerup.plumabyte.app", "custom_domain": true }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "zerup-producao", "database_id": "aaaec17b-5da4-48ef-bc34-e8378f8499cd", "migrations_dir": "drizzle" }
+      ],
+      "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "zerup-producao" }],
+      "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveSplit" }] },
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["nao-responda@zerup.plumabyte.app"] }],
+      "ai": { "binding": "AI" },
+      "vars": {
+        "MAIL_FROM": "nao-responda@zerup.plumabyte.app",
+        "PASSKEY_ORIGIN": "https://zerup.plumabyte.app",
+        "PUBLIC_ORIGIN": "https://zerup.plumabyte.app",
+        "VAPID_SUBJECT": "https://zerup.plumabyte.app",
+        "PBKDF2_ITERS": "100000",
+        "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b"
+      }
     }
   },
   "vars": {

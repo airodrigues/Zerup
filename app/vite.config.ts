@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
+// Com os dois instalados no celular, o nome mostra qual é o de teste.
+const appName = process.env.CLOUDFLARE_ENV === "homologacao" ? "Zerup Teste" : "Zerup";
 const wifiHost = hostname().split(".")[0]!.toLowerCase() + ".local";
 
 // Volta ao IP do servidor para aproveitar a sessão já aberta nesse aparelho.
@@ -40,8 +42,8 @@ export default defineConfig(({ mode }) => ({
       registerType: "prompt",
       includeAssets: ["favicon.ico", "icon.svg", "apple-touch-icon-180x180.png"],
       manifest: {
-        name: "Zerup",
-        short_name: "Zerup",
+        name: appName,
+        short_name: appName,
         description: "Divida despesas e acerte os saldos com seus amigos.",
         lang: "pt-BR",
         start_url: "/",
