@@ -1,5 +1,9 @@
 # ![Zerup by PlumaByte](./.github/capa.jpg)
 
+<p align="center">
+  <a href="https://zerup.plumabyte.app/"><img src="./.github/botao.svg" alt="Abrir Zerup" width="168"></a>
+</p>
+
 No fim de um jantar, uma pessoa paga a conta inteira. Duas dividiram uma entrada e cada uma pediu um prato diferente. O Zerup permite organizar os itens em uma comanda compartilhada e acompanhar quanto cada pessoa deve.
 
 **React · TypeScript · Hono · Drizzle ORM · Cloudflare D1**
@@ -9,8 +13,6 @@ No fim de um jantar, uma pessoa paga a conta inteira. Duas dividiram uma entrada
 1. Registre os itens na [comanda do grupo](app/src/app/routes/GroupComanda.tsx).
 2. Consulte a [despesa](app/src/app/routes/ExpensePage.tsx) e acompanhe os saldos entre os participantes.
 3. Faça a transferência fora do aplicativo e registre o acerto. O Zerup não movimenta dinheiro.
-
-**Disponibilidade** — Em uso por um grupo pequeno, em fase inicial. Ainda não há lançamento público.
 
 ## Executar a partir de uma cópia nova
 
