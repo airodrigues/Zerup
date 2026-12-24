@@ -20,7 +20,6 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveSplit"] }],
   "vars": {
-    "ADMIN_GROUP_ACCESS": "disabled",
     "PASSKEY_ORIGIN": "http://localhost:5273",
     "PBKDF2_ITERS": "100000",
     "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b"

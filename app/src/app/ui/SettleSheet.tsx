@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CURRENCIES, formatMoney } from "../../shared/money";
 import { newGuid } from "../../shared/guid";
@@ -72,8 +73,8 @@ export function SettleSheet({
     pay.mutate(
       { guid, groupId: sugestao?.groupId ?? null, fromUserId: from, toUserId: to, amountMinor: amount, currencyCode: currency, date },
       {
-        onSuccess: () => {
-          avisar(t.acerto.registrado);
+        onSuccess: (res) => {
+          avisar(res.pending ? tr("Pagamento informado. Aguarde a confirmação em Grupos.", "Payment reported. Check Groups for confirmation.") : t.acerto.registrado);
           aoFechar();
         },
       },
@@ -88,8 +89,8 @@ export function SettleSheet({
         {direto && !editar ? <>
           <strong>{pessoas.find(p => p.id === from)?.name} → {pessoas.find(p => p.id === to)?.name}</strong>
           <h2>{formatMoney(amount ?? 0, currency)}</h2>
-          <p className="texto-2">Confirme apenas se o pagamento já foi feito.</p>
-          <Button variante="contorno" disabled={pay.isPending} onClick={() => setEditar(true)}>Alterar valor ou data</Button>
+          <p className="texto-2">{tr("Confirme apenas se o pagamento já foi feito.", "Confirm only after payment.")}</p>
+          <Button variante="contorno" disabled={pay.isPending} onClick={() => setEditar(true)}>{tr("Alterar valor ou data", "Change amount or date")}</Button>
         </> : <div className="pilha">
           <SelectField rotulo={t.acerto.quemPaga} value={from} onChange={(e) => { setFrom(e.target.value); if (participante && e.target.value !== participante) setTo(participante); }}>
             {pessoas.map((p) => (

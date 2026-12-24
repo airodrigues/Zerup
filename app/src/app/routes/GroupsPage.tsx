@@ -1,12 +1,15 @@
-import { Home, Plane, Heart, PartyPopper, Plus, UserPlus, Users, UsersRound, Shapes, type LucideIcon } from "lucide-react";
+import { tr } from "../../shared/locale";
+import { PaymentReports } from "../ui/PaymentReports";
+import { Radio, ArrowDownLeft, ArrowUpRight, Wallet, Home, Plane, Heart, PartyPopper, Plus, UserPlus, Users, UsersRound, Shapes, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
+import { formatMoney } from "../../shared/money";
 import { GROUP_TYPES } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { textoLiquido } from "../format";
 import { InstallCard } from "../instalar";
 import { PushCard } from "../push";
-import { useCreateGroup, useGroups, usePeople } from "../queries";
+import { useBalances, useCreateGroup, useGroups, usePeople } from "../queries";
 import { t } from "../strings";
 import { AddPeopleSheet } from "../ui/AddPeopleSheet";
 import { Avatar, EmptyState, Loading } from "../ui/bits";
@@ -33,6 +36,31 @@ export function GroupIcon({ tipo }: { tipo: string }) {
   );
 }
 
+function Overview() {
+  const balances = useBalances();
+  if (!balances.data) return balances.isError ? <p className="aviso">{mensagemDe(balances.error)}</p> : <Loading />;
+  const totals = new Map<string, { incoming: number; outgoing: number }>();
+  for (const friend of balances.data.friends) {
+    for (const {currency,amountMinor} of friend.balances) {
+      const sums = totals.get(currency) ?? { incoming:0, outgoing:0 };
+      if (amountMinor > 0) sums.incoming += amountMinor;
+      else sums.outgoing -= amountMinor;
+      totals.set(currency,sums);
+    }
+  }
+  return <section className="resumo-geral">
+    <div>{tr("Saldo geral", "Overall balance")} <Wallet size={20}/></div>
+    {!totals.size && <h2>{tr("Tudo certo", "All settled")}</h2>}
+    {Array.from(totals, ([currency,{incoming,outgoing}]) => <div key={currency}>
+      <h2>{formatMoney(incoming-outgoing,currency)}</h2>
+      <div className="fluxos">
+        <div><ArrowDownLeft/><span>{tr("A receber", "Owed to you")}<strong>{formatMoney(incoming,currency)}</strong></span></div>
+        <div><ArrowUpRight/><span>{tr("A pagar", "You owe")}<strong>{formatMoney(outgoing,currency)}</strong></span></div>
+      </div>
+    </div>)}
+  </section>;
+}
+
 export function GroupsPage() {
   const groups = useGroups();
   const [criando, setCriando] = useState(false);
@@ -48,8 +76,8 @@ export function GroupsPage() {
         )}
       </header>
 
-      <InstallCard />
-      <PushCard />
+      <Overview />
+      <PaymentReports />
 
       {groups.isPending ? (
         <Loading />
@@ -72,7 +100,7 @@ export function GroupsPage() {
               {t.grupo.vazioTexto}
             </EmptyState>
           ) : (
-            <ul className="caderneta">
+            <ul className="caderneta lista-grupos">
               {groups.data.groups.map((g) => (
                 <li key={g.id}>
                   <Link to={`/grupos/${g.id}`} className="caderneta__linha">
@@ -82,7 +110,7 @@ export function GroupsPage() {
                         {g.name}
                       </span>
                       <span className="caderneta__detalhe" style={{ display: "block" }}>
-                        {t.grupo.tipos[g.groupType]}, {g.memberNames.length > 0 ? t.grupo.comQuem(g.memberNames) : t.grupo.soVoce}
+                        {t.grupo.tipos[g.groupType]} · {g.memberNames.length ? t.grupo.comQuem(g.memberNames) : t.grupo.soVoce}
                       </span>
                     </span>
                     <span className="caderneta__fim">
@@ -94,23 +122,6 @@ export function GroupsPage() {
             </ul>
           )}
 
-          {!!groups.data.observing?.length && <>
-            <h3 className="pagina__secao-titulo">Outros grupos · Administração</h3>
-            <ul className="caderneta">
-              {groups.data.observing.map(g => (
-                <li key={g.id}>
-                  <Link to={`/grupos/${g.id}`} className="caderneta__linha">
-                    <GroupIcon tipo={g.groupType} />
-                    <span className="caderneta__corpo">
-                      <span className="caderneta__titulo" style={{ display: "block" }}>{g.name}</span>
-                      <span className="caderneta__detalhe">{g.memberNames.join(", ")}</span>
-                    </span>
-                    <span className="pequeno texto-2">{g.deletedAt ? "Excluído" : "Administrar"}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>}
           {groups.data.deleted.length > 0 && (
             <>
               <h3 className="pagina__secao-titulo">{t.grupo.excluidos}</h3>
@@ -131,6 +142,12 @@ export function GroupsPage() {
         </>
       )}
 
+      <div className="nova-grupo">
+        <Link className="botao botao--largo" to="/despesas/nova"><Plus size={20}/>{t.despesa.nova}</Link>
+      </div>
+      <div className="pagina__bloco"><Link className="botao botao--contorno botao--largo" to="/ao-vivo/nova"><Radio size={18}/>{tr("Dividir conta ao vivo","Split a bill live")}</Link></div>
+      <InstallCard />
+      <PushCard />
       <NewGroupSheet aberta={criando} aoFechar={() => setCriando(false)} />
     </>
   );

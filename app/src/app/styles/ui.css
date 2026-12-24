@@ -5,26 +5,29 @@
   justify-content: center;
   gap: var(--e2);
   min-height: 48px;
-  padding: 0 var(--e5);
+  padding: 9px 18px;
+  font-size: 14px;
   border: 2px solid transparent;
   border-radius: var(--raio-pilula);
   background: var(--caneta);
   color: var(--sobre-caneta);
   font-weight: 650;
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
+  text-align: center;
   transition:
     background-color 120ms,
     transform 80ms;
 }
-.botao:hover {
-  background: var(--caneta-forte);
+.botao:hover:not(:disabled) {
+  box-shadow: 0 3px 8px #17084515;
+  transform: translateY(-1px);
 }
 .botao:active {
   transform: translateY(1px);
 }
 .botao[disabled] {
-  opacity: 0.55;
+  opacity: 0.42;
   cursor: not-allowed;
 }
 .botao--largo {
@@ -32,27 +35,23 @@
 }
 .botao--contorno {
   background: transparent;
-  color: var(--caneta);
-  border-color: var(--caneta);
+  color: var(--caneta-forte);
+  border-color: var(--caneta-forte);
 }
 .botao--contorno:hover {
   background: var(--caneta-suave);
 }
 .botao--quieto {
-  background: transparent;
-  color: var(--caneta);
+  background: var(--caneta-suave);
+  color: var(--caneta-forte);
   padding: 0 var(--e3);
 }
 .botao--quieto:hover {
   background: var(--caneta-suave);
 }
 .botao--perigo {
-  background: transparent;
-  color: var(--pagar);
-  border-color: var(--pagar);
-}
-.botao--perigo:hover {
-  background: var(--pagar-suave);
+  background: var(--pagar);
+  color: var(--sobre-caneta);
 }
 .botao--pequeno {
   min-height: 36px;
@@ -100,27 +99,30 @@
 /* ---------- Campo ---------- */
 .campo {
   display: grid;
-  gap: 6px;
+  gap: 7px;
+  min-width: 0;
 }
 .campo__rotulo {
-  font-weight: 650;
-  font-size: 0.9375rem;
+  font-weight: 550;
+  font-size: 14px;
 }
 .campo__entrada {
   width: 100%;
-  min-height: 52px;
-  padding: 0 var(--e4);
-  border: 2px solid var(--pauta-forte);
+  min-height: 46px;
+  min-width: 0;
+  padding: 9px 13px;
+  border: 1px solid var(--pauta-forte);
   border-radius: var(--raio-controle);
   background: var(--folha);
-  font-size: 1.0625rem;
+  font-size: 16px;
+  font-weight: 440;
 }
 .campo__entrada::placeholder {
   color: var(--tinta-3);
 }
-.campo__entrada:focus-visible {
+.campo__entrada:focus {
   outline: none;
-  border-color: var(--caneta);
+  border-color: var(--caneta-forte);
   box-shadow: 0 0 0 3px var(--caneta-suave);
 }
 .campo--erro .campo__entrada {
@@ -186,6 +188,7 @@ select.campo__entrada {
   background: var(--via-amarela);
   user-select: none;
 }
+.avatar--1, .avatar--2, .avatar--3 { color:#172a2b }
 .avatar--1 {
   background: var(--via-rosa);
 }
@@ -222,6 +225,7 @@ select.campo__entrada {
   min-height: 68px;
   padding: var(--e3) var(--e4);
 }
+.caderneta > li + li,
 .caderneta__linha + .caderneta__linha {
   border-top: 1px solid var(--pauta);
 }
@@ -331,7 +335,7 @@ a.caderneta__linha:hover {
 .vazio__icone {
   width: 40px;
   height: 40px;
-  color: var(--caneta);
+  color: var(--caneta-forte);
 }
 
 /* ---------- Folha modal ---------- */
@@ -431,7 +435,7 @@ a.caderneta__linha:hover {
   width: 28px;
   height: 28px;
   border: 3px solid var(--pauta);
-  border-top-color: var(--caneta);
+  border-top-color: var(--caneta-forte);
   border-radius: 50%;
   animation: gira 700ms linear infinite;
 }
@@ -515,7 +519,7 @@ a.caderneta__linha:hover {
 .passos svg {
   width: 22px;
   height: 22px;
-  color: var(--caneta);
+  color: var(--caneta-forte);
 }
 
 /* ---------- Leitura de recibo: esperando e resultado ---------- */

@@ -1,6 +1,10 @@
+import { PrivacyControls } from "./Privacy";
+import { tr } from "../../shared/locale";
+import { Language } from "../ui/Language";
+import { EmailAccess } from "./EmailAccess";
 import { ProfileAvatar } from "../ui/ProfileAvatar";
 import { PixProfile } from "./Pix";
-import { KeyRound, LogOut, Trash2 } from "lucide-react";
+import { KeyRound, LogOut } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { formatPhone } from "../../shared/phone";
 import type { Me } from "../../shared/schemas";
@@ -9,60 +13,26 @@ import { InstallButton, useModoInstalar } from "../instalar";
 import { PushSection } from "../push";
 import { BiometricSettings } from "../biometria";
 import { PasswordSheet } from "../senha";
-import { useLogout, useResetTestData, useUpdateMe } from "../queries";
+import { useLogout, useUpdateMe } from "../queries";
 import { MOEDAS, t } from "../strings";
+import { useLayout, type Layout } from "../layout";
 import { useTema, type Tema } from "../tema";
 import { useToast } from "../ui/bits";
 import { Button } from "../ui/Button";
 import { Field, SelectField } from "../ui/Field";
-import { Sheet } from "../ui/Sheet";
-
-const CHAVE_MODO_TESTE = "zerup-modo-teste";
-
-function lerModoTeste(): boolean {
-  try {
-    return localStorage.getItem(CHAVE_MODO_TESTE) === "1";
-  } catch {
-    return false;
-  }
-}
 
 export function AccountPage({ me }: { me: Me }) {
+  const [linkEmail,setLinkEmail] = useState(false);
   const update = useUpdateMe();
   const logout = useLogout();
-  const resetTest = useResetTestData(me.id);
   const avisar = useToast();
   const [name, setName] = useState(me.name);
   const [currency, setCurrency] = useState(me.defaultCurrency);
   const [trocando, setTrocando] = useState(false);
-  const [modoTeste, setModoTeste] = useState(lerModoTeste);
-  const [confirmandoLimpeza, setConfirmandoLimpeza] = useState(false);
-  const [textoConfirmacao, setTextoConfirmacao] = useState("");
+  const [layout, escolherLayout] = useLayout();
   const [tema, escolherTema] = useTema();
   const modoInstalar = useModoInstalar();
   const mudou = name.trim() !== me.name || currency !== me.defaultCurrency;
-
-  function alternarModoTeste(ativo: boolean) {
-    setModoTeste(ativo);
-    try {
-      if (ativo) localStorage.setItem(CHAVE_MODO_TESTE, "1");
-      else localStorage.removeItem(CHAVE_MODO_TESTE);
-    } catch {
-      /* sem armazenamento local */
-    }
-  }
-
-  function limparBase() {
-    resetTest.mutate(undefined, {
-      onSuccess: () => {
-        setConfirmandoLimpeza(false);
-        setTextoConfirmacao("");
-        alternarModoTeste(false);
-        avisar("Base limpa. Só a sua conta foi mantida.");
-      },
-      onError: (err) => avisar(mensagemDe(err), { erro: true }),
-    });
-  }
 
   function salvar(e: FormEvent) {
     e.preventDefault();
@@ -78,18 +48,19 @@ export function AccountPage({ me }: { me: Me }) {
   return (
     <>
       <header className="pagina__topo">
-        <h1>{t.conta.titulo}</h1>
+        <h1>{t.conta.titulo}</h1><Language />
       </header>
 
       <div className="pagina__bloco" style={{ display: "flex", alignItems: "center", gap: "var(--e4)" }}>
         <ProfileAvatar me={me} />
         <div>
           <h2>{me.name}</h2>
-          {me.isOwner && <span className="selo selo--amarelo">Administrador</span>}
-          <p className="texto-2">{me.phone ? formatPhone(me.phone) : ""}</p>
+          <p className="texto-2">{me.email ?? (me.phone ? formatPhone(me.phone) : "")}</p>
         </div>
       </div>
 
+      {!me.email && <div className="pagina__bloco">{linkEmail ? <EmailAccess purpose="link" back={()=>setLinkEmail(false)} /> :
+        <Button variante="contorno" onClick={()=>setLinkEmail(true)}>{tr("Vincular e-mail", "Link email")}</Button>}</div>}
       <BiometricSettings me={me} />
       <form className="pagina__bloco pilha pilha--folgada" onSubmit={salvar}>
         <h3>{t.conta.perfil}</h3>
@@ -124,7 +95,20 @@ export function AccountPage({ me }: { me: Me }) {
         <p className="pequeno texto-2">{t.conta.aparenciaAjuda}</p>
       </div>
 
+      <div className="pagina__bloco secao">
+        <h3>{tr("Visual dos grupos", "Group view")}</h3>
+        <div className="segmentado" role="group" aria-label={tr("Visual dos grupos", "Group view")}>
+          {(["comanda", "pulso"] as Layout[]).map(opcao => (
+            <button key={opcao} type="button" className="segmentado__opcao" aria-pressed={layout === opcao} onClick={() => escolherLayout(opcao)}>
+              {opcao === "comanda" ? "Comanda" : tr("Pulso", "Pulse")}
+            </button>
+          ))}
+        </div>
+        <p className="pequeno texto-2">{tr("Comanda mostra quanto cada pessoa pagou. Pulso destaca os gastos por dia. A escolha vale neste aparelho.", "Comanda shows how much each person paid. Pulse shows daily spending. Applies to this device only.")}</p>
+      </div>
+
       <PushSection />
+      <PrivacyControls me={me}/>
 
       {modoInstalar !== "instalado" && (
         <div className="pagina__bloco secao">
@@ -136,91 +120,21 @@ export function AccountPage({ me }: { me: Me }) {
         </div>
       )}
 
-      {me.isOwner && (
-        <div className="pagina__bloco secao">
-          <h3>Administração</h3>
-          <label className="interruptor">
-            <input
-              type="checkbox"
-              checked={modoTeste}
-              onChange={(e) => alternarModoTeste(e.target.checked)}
-            />
-            <span>
-              <strong>Modo de teste</strong>
-              <span className="pequeno texto-2" style={{ display: "block" }}>
-                Ative enquanto estiver testando. Libera a opção de apagar todos os dados e deixar a base limpa só com a sua conta.
-              </span>
-            </span>
-          </label>
-          {modoTeste && (
-            <div className="pilha">
-              <p className="aviso">
-                Apaga todos os grupos (abertos, encerrados e excluídos), despesas, acertos, histórico, convites, amigos e recibos.
-              </p>
-              <div className="linha-acoes">
-                <Button variante="perigo" icone={<Trash2 />} onClick={() => { setTextoConfirmacao(""); setConfirmandoLimpeza(true); }}>
-                  Apagar todos os dados de teste
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
 
       <div className="pagina__bloco linha-acoes">
         <Button variante="contorno" icone={<KeyRound />} onClick={() => setTrocando(true)}>
-          {me.isOwner ? "Trocar PIN" : me.hasPassword ? t.conta.trocarSenha : t.conta.criarSenha}
+          {me.hasPassword ? t.conta.trocarSenha : t.conta.criarSenha}
         </Button>
-        <Button variante="perigo" icone={<LogOut />} onClick={() => logout.mutate()} ocupado={logout.isPending}>
+        <Button variante="perigo" icone={<LogOut />} onClick={async () => {
+          const {temPendencias} = await import("../offline");
+          if (await temPendencias(me.id).catch(() => true) && !confirm(tr("Pode haver despesas sem sincronizar. Elas ficarão neste aparelho até você entrar novamente. Sair?", "You may have unsynced expenses. They will stay on this device until you sign in again. Sign out?"))) return;
+          logout.mutate();
+        }} ocupado={logout.isPending}>
           {t.conta.sair}
         </Button>
       </div>
 
-      <PasswordSheet aberta={trocando} aoFechar={() => setTrocando(false)} temSenha={me.hasPassword} pin={me.isOwner} />
-      {me.isOwner && (
-        <Sheet
-          aberta={confirmandoLimpeza}
-          aoFechar={() => {
-            if (!resetTest.isPending) setConfirmandoLimpeza(false);
-          }}
-          titulo="Limpar toda a base?"
-        >
-          <div className="pilha pilha--folgada">
-            <p>
-              Serão apagados permanentemente <strong>todos os grupos</strong> (abertos, encerrados e excluídos), despesas, acertos,
-              comentários, atividades, convites, amigos e recibos.
-            </p>
-            <p className="texto-2 pequeno">
-              Será mantida apenas a sua conta de administrador (login/PIN, biometria, avatar e Pix).
-            </p>
-            <Field
-              rotulo="Digite LIMPAR para confirmar"
-              placeholder="LIMPAR"
-              value={textoConfirmacao}
-              onChange={(e) => setTextoConfirmacao(e.target.value)}
-              disabled={resetTest.isPending}
-              autoCapitalize="characters"
-            />
-            <Button
-              largo
-              variante="perigo"
-              ocupado={resetTest.isPending}
-              disabled={textoConfirmacao.trim().toUpperCase() !== "LIMPAR"}
-              onClick={limparBase}
-            >
-              Confirmar limpeza total
-            </Button>
-            <Button
-              largo
-              variante="quieto"
-              disabled={resetTest.isPending}
-              onClick={() => setConfirmandoLimpeza(false)}
-            >
-              {t.app.cancelar}
-            </Button>
-          </div>
-        </Sheet>
-      )}
+      <PasswordSheet aberta={trocando} aoFechar={() => setTrocando(false)} temSenha={me.hasPassword} />
     </>
   );
 }

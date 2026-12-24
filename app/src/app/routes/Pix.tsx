@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, MessageCircle, Smartphone } from "lucide-react";
 import QRCode from "qrcode";
@@ -22,9 +23,9 @@ export function PixProfile({ me }: { me: Me }) {
   }, []);
   const profile = useQuery({ queryKey: ["pix", me.id], queryFn: () => api<Pix | null>("/me/pix"), gcTime: 0, retry: false });
   return <section className="pagina__bloco pilha pilha--folgada" id="pix">
-    <h3>Minha chave Pix</h3>
+    <h3>{tr("Minha chave Pix", "My Pix key")}</h3>
     {profile.isPending ? <Loading /> : profile.isError ?
-      <Button variante="quieto" onClick={() => profile.refetch()}>Carregar chave Pix</Button> :
+      <Button variante="quieto" onClick={() => profile.refetch()}>{tr("Carregar chave Pix", "Load Pix key")}</Button> :
       <PixForm me={me} initial={profile.data} key={JSON.stringify(profile.data)} />}
   </section>;
 }
@@ -43,25 +44,25 @@ function PixForm({ me, initial }: { me: Me; initial: Pix | null }) {
     },
   });
   return <form className="pilha" onSubmit={e => { e.preventDefault(); save.mutate({ type, key, city }); }}>
-    <p className="pequeno texto-2">Após o fechamento, quem deve a você poderá ver sua chave e o valor do acerto. Use uma chave já cadastrada no banco.</p>
+    <p className="pequeno texto-2">{tr("Após o fechamento, quem deve a você poderá ver sua chave e o valor do acerto. Use uma chave já cadastrada no banco.", "After closing the group, people who owe you can view your Pix key and the amount due. Use a key registered with your bank.")}</p>
     {me.phone && <Button variante="contorno" icone={<Smartphone />} onClick={() => {
       setType("Celular"); setKey(me.phone!);
-    }}>Usar meu celular · {formatPhone(me.phone)}</Button>}
-    <SelectField rotulo="Tipo de chave" value={type} onChange={e => { setType(e.target.value as PixType); setKey(""); }}>
-      {pixTypes.map(v => <option key={v}>{v}</option>)}
+    }}>{tr("Usar meu celular ·", "Use my phone ·")} {formatPhone(me.phone)}</Button>}
+    <SelectField rotulo={tr("Tipo de chave", "Key type")} value={type} onChange={e => { setType(e.target.value as PixType); setKey(""); }}>
+      {pixTypes.map(v => <option key={v} value={v}>{tr(v,{Celular:"Phone",CPF:"CPF",CNPJ:"CNPJ","E-mail":"Email","Aleatória":"Random"}[v])}</option>)}
     </SelectField>
-    <Field rotulo="Chave Pix" value={key} autoCapitalize="none" autoCorrect="off" spellCheck={false} required
+    <Field rotulo={tr("Chave Pix", "Pix key")} value={key} autoCapitalize="none" autoCorrect="off" spellCheck={false} required
       inputMode={type === "Celular" ? "tel" : type === "E-mail" ? "email" : type === "Aleatória" ? "text" : "numeric"}
       maxLength={100} onChange={e => setKey(e.target.value)} />
-    <Field rotulo="Cidade do recebedor" ajuda="Usada para gerar o QR Code do Pix." value={city} required minLength={2} maxLength={60} onChange={e => setCity(e.target.value)} />
-    {key && !normalizeKey(type, key) && <p className="pequeno texto-2">Confira se a chave corresponde ao tipo escolhido.</p>}
+    <Field rotulo={tr("Cidade do recebedor", "Recipient city")} ajuda={tr("Usada para gerar o QR Code do Pix.", "Used for the Pix QR code.")} value={city} required minLength={2} maxLength={60} onChange={e => setCity(e.target.value)} />
+    {key && !normalizeKey(type, key) && <p className="pequeno texto-2">{tr("Confira se a chave corresponde ao tipo escolhido.", "Check that the key matches its type.")}</p>}
     {save.isError && <p className="aviso" role="alert">{mensagemDe(save.error)}</p>}
     <div className="linha-acoes">
       <Button type="submit" ocupado={save.isPending} disabled={!normalizeKey(type, key) || city.trim().length < 2 ||
-        (initial?.key === key && initial.city === city && initial.type === type)}>Salvar Pix</Button>
+        (initial?.key === key && initial.city === city && initial.type === type)}>{tr("Salvar Pix", "Save Pix")}</Button>
       {initial && <Button variante="quieto" disabled={save.isPending} onClick={() => {
         if (window.confirm("Remover a chave Pix dos seus acertos?")) save.mutate(null);
-      }}>Remover chave</Button>}
+      }}>{tr("Remover chave", "Remove key")}</Button>}
     </div>
   </form>;
 }
@@ -77,11 +78,11 @@ export function Closing({ group, done }: { group: GroupDetail; done: () => void 
     onSuccess: res => { qc.setQueryData(chaves.group(group.id), res.group); done(); },
     onSettled: () => refresh(),
   });
-  if (!group.canClose) return <p className="texto-2">Quem criou o grupo ou administra o Zerup pode {closing ? "encerrar" : "reabrir"} a conta.</p>;
+  if (!group.canClose) return <p className="texto-2">{tr("Quem criou o grupo pode", "The group owner can")} {closing ? tr("encerrar","close") : tr("reabrir","reopen")} {tr("a conta.", "the bill.")}</p>;
   return <>
     <p className="texto-2 pequeno">{closing
-      ? "As despesas ficarão bloqueadas. Quem deve receberá um aviso no Zerup e poderá consultar o Pix nos acertos em reais, se a chave estiver cadastrada."
-      : "As despesas poderão ser alteradas novamente. Os acertos registrados serão mantidos. Códigos Pix já copiados continuam válidos."}</p>
+      ? tr("As despesas ficarão bloqueadas. Quem deve receberá um aviso no Zerup e poderá consultar o Pix nos acertos em reais, se a chave estiver cadastrada.", "Expenses will be locked. Debtors will be notified in Zerup and can use Pix for BRL payments if a key is available.")
+      : tr("As despesas poderão ser alteradas novamente. Os acertos registrados serão mantidos. Códigos Pix já copiados continuam válidos.", "Expenses will be editable again. Payments will be kept and copied Pix codes will remain valid.")}</p>
     {action.isError && <p role="alert" className="aviso">{mensagemDe(action.error)}</p>}
     <Button ocupado={action.isPending} onClick={() => action.mutate()}>
       {closing ? (group.hasPending ? "Encerrar e avisar" : "Encerrar conta") : "Reabrir conta"}
@@ -119,19 +120,19 @@ export function PixSheet({ group, debt, me, close, register }: {
     <div className="pilha pix-acerto">
       <p>{receiving ? "Você recebe de " : "Você paga a "}<strong>{other?.name}</strong></p>
       <h2>{money}</h2>
-      {!current || payment.isError ? <p className="aviso">Acerto indisponível. Atualize os saldos antes de pagar.</p> :
+      {!current || payment.isError ? <p className="aviso">{tr("Acerto indisponível. Atualize os saldos antes de pagar.", "Payment unavailable. Refresh balances first.")}</p> :
         payment.isPending || payment.isFetching ? <Loading /> : pix ? <>
-          <Button largo icone={<Copy />} onClick={() => copy(pix.code, "Código Pix copiado com o valor.")}>Pix Copia e Cola</Button>
-          <p className="texto-2 pequeno">{receiving ? "Compartilhe com quem vai pagar ou mostre o QR Code." : "Cole no app do banco e confira o destinatário e o valor antes de confirmar."}</p>
+          <Button largo icone={<Copy />} onClick={() => copy(pix.code, tr("Código Pix copiado com o valor.", "Pix code copied with the amount."))}>{tr("Pix Copia e Cola", "Pix copy and paste")}</Button>
+          <p className="texto-2 pequeno">{receiving ? tr("Compartilhe com quem vai pagar ou mostre o QR Code.","Share with the payer or show the QR code.") : tr("Cole no app do banco e confira o destinatário e o valor antes de confirmar.", "Paste into your banking app and verify the recipient and amount.")}</p>
           {image.data && <img src={image.data} alt={"QR Code Pix de " + money} width={190} height={190} />}
           <p className="pix-chave">{pix.key}</p>
-          <Button variante="contorno" icone={<Copy />} onClick={() => copy(pix.key, "Chave Pix copiada.")}>Copiar só a chave</Button>
+          <Button variante="contorno" icone={<Copy />} onClick={() => copy(pix.key, tr("Chave Pix copiada.","Pix key copied."))}>{tr("Copiar só a chave", "Copy key only")}</Button>
           {receiving && <a className="botao botao--whatsapp" href={other?.phone ? whatsappLink(other.phone, share) : whatsappShareLink(share)}
-            target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /> Compartilhar no WhatsApp</a>}
-          {manual && <textarea readOnly aria-label="Selecione para copiar" value={manual} onFocus={e => e.target.select()} />}
-        </> : receiving ? <Link className="botao" to="/conta#pix">Cadastrar minha chave Pix</Link>
-          : <p className="texto-2">A chave Pix ainda não foi cadastrada. Combine o pagamento com {other?.name}.</p>}
-      {current && <Button variante="quieto" onClick={register}>{receiving ? "Já recebi" : "Já paguei"}</Button>}
+            target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /> {tr("Compartilhar no WhatsApp", "Share via WhatsApp")}</a>}
+          {manual && <textarea readOnly aria-label={tr("Selecione para copiar", "Select to copy")} value={manual} onFocus={e => e.target.select()} />}
+        </> : receiving ? <Link className="botao" to="/conta#pix">{tr("Cadastrar minha chave Pix", "Add my Pix key")}</Link>
+          : <p className="texto-2">{tr("A chave Pix ainda não foi cadastrada. Combine o pagamento com", "No Pix key is available. Arrange payment with")} {other?.name}.</p>}
+      {current && <Button variante="quieto" onClick={register}>{receiving ? tr("Já recebi", "I received it") : tr("Já paguei", "I paid")}</Button>}
     </div>
   </Sheet>;
 }

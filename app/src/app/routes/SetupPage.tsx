@@ -10,7 +10,7 @@ import { Button } from "../ui/Button";
 import { Field, PhoneField } from "../ui/Field";
 import { EntryLayout } from "./EntryLayout";
 
-/** Primeira execução: cria a conta do dono. */
+/** Primeira execução: cria a primeira conta local. */
 export function SetupPage() {
   const status = useSetupStatus();
   const setup = useSetup();
@@ -47,8 +47,7 @@ export function SetupPage() {
             ajuda={t.instalar.codigoAjuda}
             value={token}
             onChange={(e) => setToken(e.target.value)}
-            autoComplete="off"
-            autoFocus
+            type="password" autoComplete="off"
           />
           <Field
             rotulo={t.campos.nome}

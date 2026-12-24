@@ -12,7 +12,7 @@ PWA de rateio de contas entre amigos e família, rodando como monólito web + AP
 - `src/worker/` — API Hono (`routes/`), auth (`auth/`), schema D1 (`db/`), livro-razão e helpers (`lib/`), Durable Object (`live/`).
 - `src/app/` — SPA React (`routes/`, `shell/`, `ui/`, `styles/`, `layout.ts`, `tema.ts`, `queries.ts`, `offline.tsx`).
 - `public/` — sprites de avatares (`turma-1.webp`, `turma-2.webp`), ícones PWA e `push-sw.js`.
-- `drizzle/` — migrações SQL do D1.
+- `drizzle/` — migrações SQL do D1. A 0009 cria pedidos, saídas, avisos de pagamento e histórico. A 0010 remove a antiga coluna de proprietário global. A 0011 adiciona e-mail e identificação Google à conta, códigos temporários, links individuais de mesa e contadores de uso.
 - `test/` — testes Vitest (`shared/` e `worker/` rodando em pool Cloudflare Workers local).
 - `scripts/` — utilitários (`vapid.mjs`, `setup-local.mjs`).
 

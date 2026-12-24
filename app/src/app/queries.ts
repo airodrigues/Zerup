@@ -1,4 +1,5 @@
 import type { AvatarMap } from "../shared/avatars";
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   ActivityFeed,
@@ -42,23 +43,41 @@ export const chaves = {
 export type ExpenseFilter = { date?: string; groupId?: string; friendId?: string; deleted?: boolean };
 
 /** Tudo que depende de despesas, grupos ou pessoas. Qualquer escrita invalida o conjunto. */
-const LIVRO = new Set(["balances", "friend", "groups", "group", "expenses", "expense", "people", "activity", "avatars"]);
+const LIVRO = new Set(["payment-reports", "balances", "friend", "groups", "group", "expenses", "expense", "people", "activity", "avatars"]);
 
 export function useRefreshLedger() {
   const qc = useQueryClient();
   return () => qc.invalidateQueries({ predicate: (q) => LIVRO.has(String(q.queryKey[0])) });
 }
 
+const SESSION_EVENT = "zerup-session-change";
+
 /** Quem está logado; `null` quando não há sessão. */
 export function useMe() {
   const qc = useQueryClient();
+  useEffect(() => {
+    function atualizarSessao(event: StorageEvent) {
+      if (event.key !== SESSION_EVENT || !event.newValue) return;
+      // A segunda aba descarta os dados anteriores antes de consultar o cookie compartilhado.
+      qc.removeQueries({ predicate: q => q.queryKey[0] !== "me" && q.queryKey[0] !== "setup" });
+      if (event.newValue.startsWith("logout:")) {
+        void qc.cancelQueries({ queryKey: chaves.me });
+        qc.setQueryData(chaves.me, null);
+      } else {
+        void qc.resetQueries({ queryKey: chaves.me });
+      }
+      void qc.invalidateQueries({ queryKey: chaves.setup });
+    }
+    window.addEventListener("storage", atualizarSessao);
+    return () => window.removeEventListener("storage", atualizarSessao);
+  }, [qc]);
   return useQuery({
     queryKey: chaves.me,
     queryFn: async (): Promise<Me | null> => {
       try {
         const user = (await api<{ user: Me }>("/me")).user;
         const previous = qc.getQueryData<Me | null>(chaves.me);
-        if (previous && (previous.id !== user.id || previous.isOwner !== user.isOwner)) {
+        if (previous && (previous.id !== user.id)) {
           qc.removeQueries({ predicate: q => q.queryKey[0] !== "me" && q.queryKey[0] !== "setup" });
           await import("./offline").then(m => m.limparCacheLeitura());
         }
@@ -95,9 +114,17 @@ export function useSessionChange() {
   const qc = useQueryClient();
   return (user: Me | null) => {
     // `me` é atualizado no lugar (a tela que o observa continua montada); o resto é descartado
+    void import("./offline").then(m => m.limparCacheLeitura());
+    void qc.cancelQueries({ queryKey: chaves.me });
     qc.setQueryData(chaves.me, user);
     qc.removeQueries({ predicate: (q) => q.queryKey[0] !== "me" && q.queryKey[0] !== "setup" });
     void qc.invalidateQueries({ queryKey: chaves.setup });
+    try {
+      // O marcador só sinaliza a mudança. Nenhum dado da conta ou credencial é compartilhado.
+      localStorage.setItem(SESSION_EVENT, (user ? "login:" : "logout:") + Date.now());
+    } catch {
+      // Sem armazenamento local, useMe ainda verifica a sessão ao retomar a aba.
+    }
   };
 }
 
@@ -169,8 +196,8 @@ export function useAddPerson() {
 export function useInvitePerson() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, recovery }: { id: string; recovery: boolean }) =>
-      api<InviteLink>(`/people/${id}/${recovery ? "recovery" : "invite"}`, { method: "POST" }),
+    mutationFn: ({ id }: { id: string }) =>
+      api<InviteLink>(`/people/${id}/invite`, { method: "POST" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: chaves.people }),
   });
 }
@@ -205,7 +232,7 @@ export function useInviteInfo(token: string) {
 export function useAcceptInvite(token: string) {
   const changed = useSessionChange();
   return useMutation({
-    mutationFn: (body: { password?: string }) => api<{ user: Me; groupId: string | null }>(`/invites/${token}/accept`, { body }),
+    mutationFn: (body: { password?: string; name?: string; phone?: string }) => api<{ user: Me; groupId: string | null; pending?: boolean }>(`/invites/${token}/accept`, { body }),
     onSuccess: (res) => changed(res.user),
   });
 }
@@ -236,7 +263,7 @@ export function useFriendListAction(id: string) {
 export function useGroups() {
   return useQuery({
     queryKey: chaves.groups,
-    queryFn: () => api<{ groups: GroupSummary[]; deleted: GroupSummary[]; observing: GroupSummary[] }>("/groups"),
+    queryFn: () => api<{ groups: GroupSummary[]; deleted: GroupSummary[] }>("/groups"),
   });
 }
 
@@ -274,7 +301,9 @@ export function useGroupAction(groupId: string) {
               version: number;
             };
           }
-        | { tipo: "gerarLink" }
+        | { tipo: "pedido"; id: string; approve: boolean }
+        | { tipo: "transferir"; userId: string }
+        | { tipo: "gerarLink"; auto?: boolean }
         | { tipo: "revogarLink" }
         | { tipo: "adicionar"; personId: string }
         | { tipo: "remover"; userId: string }
@@ -288,8 +317,12 @@ export function useGroupAction(groupId: string) {
           return api<unknown>(`/groups/${groupId}/members`, { body: { personId: acao.personId } });
         case "remover":
           return api<unknown>(`/groups/${groupId}/members/${acao.userId}`, { method: "DELETE" });
+        case "pedido":
+          return api("/groups/" + groupId + "/requests/" + acao.id, { body: { approve: acao.approve } });
+        case "transferir":
+          return api("/groups/" + groupId + "/transfer", { body: { userId: acao.userId } });
         case "gerarLink":
-          return api<unknown>(`/groups/${groupId}/invite-link`, { method: "POST" });
+          return api<unknown>(`/groups/${groupId}/invite-link?auto=${acao.auto ? 1 : 0}`, { method: "POST" });
         case "revogarLink":
           return api<unknown>(`/groups/${groupId}/invite-link`, { method: "DELETE" });
         case "excluir":
@@ -318,7 +351,7 @@ export function useExpenses(filtro: ExpenseFilter, ativo = true) {
   });
 }
 
-type ExpenseReply = { observer?: boolean; expense: ExpenseDto; people: Person[] };
+type ExpenseReply = { history?: { name: string; at: number; version: number; previous: { description: string; costMinor: number; currency: string; date: string } }[]; expense: ExpenseDto; people: Person[] };
 
 export function useExpense(id: string | undefined) {
   return useQuery({
@@ -332,9 +365,11 @@ export function useExpense(id: string | undefined) {
 export function useSaveExpense(id?: string) {
   const refresh = useRefreshLedger();
   return useMutation({
+    // Uma criação sem rede precisa chegar ao onError para entrar na fila persistente.
+    networkMode: id ? "online" : "always",
     mutationFn: (body: ExpenseInput) =>
       id ? api<ExpenseReply>(`/expenses/${id}`, { method: "PUT", body }) : api<ExpenseReply>("/expenses", { body }),
-    onSettled: refresh,
+    onSuccess: refresh,
   });
 }
 
@@ -352,7 +387,7 @@ export function useExpenseDeletion(id: string) {
 export function useCreatePayment() {
   const refresh = useRefreshLedger();
   return useMutation({
-    mutationFn: (body: PaymentInput) => api<ExpenseReply>("/payments", { body }),
+    mutationFn: (body: PaymentInput) => api<{pending?:boolean}>("/payments", { body }),
     onSettled: refresh,
   });
 }
@@ -378,7 +413,7 @@ export function useGroupInvite(code: string) {
 export function useJoinGroup(code: string) {
   const refresh = useRefreshLedger();
   return useMutation({
-    mutationFn: () => api<{ groupId: string }>(`/group-invites/${code}/join`, { method: "POST" }),
+    mutationFn: () => api<{ groupId: string; pending?: boolean }>(`/group-invites/${code}/join`, { method: "POST" }),
     onSuccess: refresh,
   });
 }
@@ -455,7 +490,7 @@ export function useCommentAction(expenseId: string) {
 export function useSettleAll() {
   const refresh = useRefreshLedger();
   return useMutation({
-    mutationFn: (body: { friendId: string; date: string }) => api<{ created: number }>("/payments/settle-all", { body }),
+    mutationFn: (body: { friendId: string; date: string }) => api<{ created: number; pending: number }>("/payments/settle-all", { body }),
     onSettled: refresh,
   });
 }
@@ -598,26 +633,6 @@ export function useSaveAvatar(id: string) {
         else delete next[id];
         return next;
       });
-    },
-  });
-}
-
-export function useResetTestData(userId: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () => api<{ ok: true }>("/admin/reset-test-data", { body: { confirm: "LIMPAR" } }),
-    onSuccess: async () => {
-      const { limparDadosLocais } = await import("./offline");
-      await limparDadosLocais();
-      const manter = new Set(["me", "setup", "passkeys", "pix"]);
-      qc.removeQueries({ predicate: (q) => !manter.has(String(q.queryKey[0])) });
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: chaves.avatars(userId) }),
-        qc.invalidateQueries({ queryKey: chaves.groups }),
-        qc.invalidateQueries({ queryKey: chaves.balances }),
-        qc.invalidateQueries({ queryKey: chaves.people }),
-        qc.invalidateQueries({ queryKey: ["activity"] }),
-      ]);
     },
   });
 }

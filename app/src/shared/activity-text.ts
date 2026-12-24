@@ -1,3 +1,4 @@
+import { en } from "./locale";
 import { formatMoney } from "./money";
 import type { ActivityData, ActivityKind } from "./schemas";
 
@@ -5,7 +6,17 @@ import type { ActivityData, ActivityKind } from "./schemas";
  * As frases do feed de atividade. Ficam aqui, e não só nas telas, porque a
  * notificação do celular é montada no servidor e precisa dizer a mesma coisa.
  */
-export const FRASES_ATIVIDADE = {
+export const FRASES_ATIVIDADE = en ? {
+  expense_created: (q:string,d:string)=>q+" added “"+d+"”",
+  expense_updated: (q:string,d:string)=>q+" edited “"+d+"”",
+  expense_deleted: (q:string,d:string)=>q+" deleted “"+d+"”",
+  expense_restored: (q:string,d:string)=>q+" restored “"+d+"”",
+  payment_created: (q:string)=>q+" recorded a payment",
+  comment_added: (q:string,d:string)=>q+" commented on “"+d+"”",
+  group_created: (q:string,g:string)=>q+" created “"+g+"”",
+  group_joined: (p:string,g:string)=>p+" joined “"+g+"”",
+  reminder: (q:string)=>q+" sent a reminder",
+} : {
   expense_created: (q: string, d: string) => `${q} lançou “${d}”`,
   expense_updated: (q: string, d: string) => `${q} editou “${d}”`,
   expense_deleted: (q: string, d: string) => `${q} excluiu “${d}”`,
@@ -40,7 +51,7 @@ export function activitySentence(kind: ActivityKind, quem: string, data: Activit
     case "group_joined":
       return FRASES_ATIVIDADE.group_joined(data.personName ? firstName(data.personName) : quem, data.groupName ?? "");
     case "group_closed":
-      return "Conta encerrada · Ver seus acertos";
+      return en ? "Group closed · View payments" : "Conta encerrada · Ver seus acertos";
     case "reminder":
       return FRASES_ATIVIDADE.reminder(quem);
   }

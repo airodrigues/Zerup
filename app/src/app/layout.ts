@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 /**
  * Alternância de layout do app. "comanda" é o padrão contemporâneo; "pulso" preserva
- * integralmente o layout anterior para eventual troca no painel de administrador.
+ * integralmente o layout anterior para eventual troca nas preferências pessoais.
  */
 export type Layout = "comanda" | "pulso";
 

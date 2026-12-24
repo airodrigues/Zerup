@@ -1,0 +1,129 @@
+/* PlumaByte v2 · ajustes de uso no Zerup */
+.formulario > *, .secao, .pilha { min-width:0 }
+.marca,.entrada-marca { letter-spacing:-.055em; font-weight:800 }
+.botao-icone { border-radius:50% }
+.lista-grupos .caderneta__fim { max-width:39%; overflow-wrap:anywhere }
+.lista-grupos .saldo { display:block; white-space:normal; font-size:14px }
+.lista-grupos .saldo::first-letter { text-transform:uppercase }
+.lista-grupos .caderneta__titulo { white-space:normal; overflow-wrap:anywhere }
+.lista-grupos .caderneta__detalhe { font-size:13px; white-space:normal; overflow-wrap:anywhere; max-height:3em }
+.pulso > .botao + .pulso__abas { margin-top:14px }
+.data-despesa { position:relative; min-width:0 }
+.data-despesa>span { pointer-events:none; position:absolute; inset:auto 12px 0; height:46px; display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:14px }
+.data-despesa input:not(:focus) { color:transparent }
+.data-despesa input:not(:focus)::-webkit-calendar-picker-indicator { opacity:0 }
+.data-despesa:focus-within>span { display:none }
+/* Boas-vindas */
+.boas { max-width:430px; min-height:100dvh; margin:auto; text-align:center; display:flex; flex-direction:column; padding:calc(12px + env(safe-area-inset-top)) 23px calc(24px + env(safe-area-inset-bottom)) }
+.boas header,.boas header span,.assinatura,.experimentar { display:flex; align-items:center; gap:6px }
+.boas header { justify-content:space-between; font-size:14px }
+.boas section { margin:auto 0; padding-block:18px 26px }
+.boas h1 { font-size:65px; font-weight:700; letter-spacing:-.055em; line-height:1 }
+.assinatura { justify-content:center; font-size:14px; margin-top:6px; gap:3px; font-weight:560 }
+.assinatura img { width:18px; filter:brightness(.3) }
+:root[data-tema=escuro] .assinatura img { filter:none }
+@media(prefers-color-scheme:dark){:root:not([data-tema=claro]) .assinatura img { filter:none }}
+.paisagem { display:block; width:100%; height:auto; margin:20px auto 25px }
+.boas h2 { font-size:clamp(25px,7.7vw,30px); line-height:1.12 }
+.boas section p { margin-top:12px; color:var(--tinta-2); line-height:1.42 }
+.boas-acoes { display:grid; gap:10px }
+.experimentar { background:none; border:none; color:var(--caneta-forte); min-height:44px; justify-content:center; font-weight:620 }
+@media(max-height:750px){.paisagem{max-width:245px;margin-block:12px}.boas h1{font-size:51px}}
+@media(min-width:900px){
+ .boas { max-width:900px; display:grid; grid-template-columns:1.2fr 1fr; gap:0 70px; grid-template-rows:auto 1fr auto }
+ .boas header { grid-column:1/-1 }
+}
+
+
+/* Grupos */
+.resumo-geral {
+  background:var(--folha); border:1px solid var(--pauta); border-radius:var(--raio-papel);
+  margin:4px 16px 20px; padding:18px; box-shadow:var(--sombra-papel);
+}
+.resumo-geral > div:first-child { display:flex; justify-content:space-between; color:var(--tinta-2); font-weight:550 }
+.resumo-geral h2 { margin-top:4px; font-size:clamp(28px,9vw,38px); overflow-wrap:anywhere }
+.resumo-geral>div+div+div { margin-top:20px }
+.fluxos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding-top:14px; margin-top:16px; border-top:1px dashed var(--pauta-forte); font-size:13px }
+.fluxos>div { display:flex; align-items:center; gap:8px; color:var(--receber) }
+.fluxos>div+div { border-left:1px solid var(--pauta); padding-left:12px; color:var(--pagar) }
+.fluxos svg { flex:none; width:26px; height:26px; padding:4px; border-radius:50%; background:color-mix(in srgb,currentColor 10%,var(--folha)) }
+.fluxos strong { display:block; font-size:16px; font-weight:650; overflow-wrap:anywhere }
+.nova-grupo { position:sticky; bottom:calc(var(--altura-abas) + env(safe-area-inset-bottom)); padding:16px; background:var(--papel); z-index:2 }
+.comanda-resumo__valor { overflow-wrap:anywhere }
+@media(max-width:370px){.comanda-legenda{grid-template-columns:1fr}.comanda-resumo__principal{flex-wrap:wrap}.fluxos svg{display:none}}
+@media(min-width:900px){.nova-grupo{bottom:0;padding-inline:0}.resumo-geral{margin-inline:0}}
+
+/* Lançamento */
+.casca--despesa :is(.abas,.barra-topo) { display:none }
+.casca--despesa { padding-bottom:0 }
+.topo-despesa { padding:calc(10px + env(safe-area-inset-top)) 10px 0 }
+.topo-despesa h1 { text-align:center }
+.topo-despesa h1:last-child { margin-right:48px }
+.lancamento { grid-template-columns:minmax(0,1fr); gap:15px; padding-bottom:0 }
+.lancamento .formulario__duplo { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.lancamento .segmentado { border-radius:var(--raio-controle) }
+.lancamento .segmentado__opcao { padding-inline:7px }
+.lancamento .campo__entrada { max-width:100% }
+.lancamento .valor-grande input { min-height:52px; font-size:23px; font-weight:600; text-align:left; background:#fff; color:#171717; caret-color:#bf1834; color-scheme:light }
+.lancamento .valor-grande input::placeholder { color:#656565; opacity:1 }
+.lancamento .valor-grande input:focus { outline:none; border-color:#bf1834; box-shadow:0 0 0 1px #bf1834 }
+.lancamento label[for^="rateio-"] { cursor:pointer; line-height:44px }
+.lancamento .divisao__parte { font-weight:570; color:var(--tinta) }
+.lancamento .divisao__entrada { width:min(30%,112px); min-height:44px; padding:5px }
+.lancamento .divisao__nome { font-weight:510 }
+.lancamento .barra-salvar { bottom:0; z-index:2; padding-bottom:calc(12px + env(safe-area-inset-bottom)) }
+.extras-despesa summary { cursor:pointer; min-height:44px; color:var(--caneta-forte); font-weight:600 }
+.extras-despesa .campo { margin-bottom:14px }
+@media(max-width:360px){.lancamento .formulario__duplo{grid-template-columns:1fr}.lancamento .divisao__linha{gap:5px}}
+@media(min-width:900px){.topo-despesa{padding-inline:0}}
+@media(min-width:900px){.boas-acoes{align-self:center}}
+
+/* Entrada, instalação e convites */
+.entrada {
+  width:min(100%,458px); min-height:100dvh; margin:auto;
+  padding:calc(10px + env(safe-area-inset-top)) clamp(18px,5vw,26px) calc(24px + env(safe-area-inset-bottom));
+  display:grid; align-content:center; gap:16px; overflow-wrap:anywhere;
+}
+.entrada header { display:flex; align-items:center; justify-content:space-between; margin-inline:-9px }
+.entrada-arte { text-align:center; margin-top:-54px; pointer-events:none }
+.entrada-arte .entrada-marca { display:block; font-size:40px; font-weight:700; letter-spacing:-.055em; line-height:1.06 }
+.entrada .assinatura { margin-top:3px; font-size:13px }
+.entrada .paisagem { width:min(67%,235px); margin:12px auto 0 }
+.entrada-conteudo { min-width:0 }
+.entrada-conteudo h1 { font-size:clamp(25px,7.6vw,31px); text-align:center }
+.entrada-conteudo p { color:var(--tinta-2); text-align:center; line-height:1.45; text-wrap:pretty }
+.entrada-conteudo .pilha { gap:14px }
+.entrada-conteudo .botao { white-space:normal; text-align:center }
+.convite-titulo { display:grid; gap:5px }
+.convite-titulo p:first-child { font-size:14px; font-weight:550; color:var(--caneta) }
+.convite-titulo p:last-child { margin-top:5px; font-size:15px }
+.entrada-separador { display:flex; align-items:center; gap:12px; color:var(--tinta-2); font-size:14px }
+.entrada-separador::before,.entrada-separador::after { content:""; height:1px; background:var(--pauta); flex:1 }
+.entrada-status>svg { margin:auto; color:var(--receber) }
+@media(max-height:760px) and (max-width:849px){
+  .entrada .paisagem { width:min(55%,170px); margin-top:6px }
+  .entrada-conteudo .pilha { gap:11px }
+}
+@media(min-width:850px){
+  .entrada { width:min(100%,1000px); grid-template-columns:1fr 1fr; grid-template-rows:auto 1fr; column-gap:7vw; align-items:center }
+  .entrada header { grid-column:1/-1 }
+  .entrada-arte { margin:0 }
+  .entrada-arte .entrada-marca { font-size:64px }
+  .entrada .paisagem { width:100%; margin-top:28px }
+  .entrada-conteudo { padding-block:28px }
+}
+
+.entrada__comanda { display:none }
+@media(min-width:850px){
+  .entrada-arte .paisagem { display:none }
+  .entrada__comanda { display:block; margin-top:24px; text-align:left; background:var(--folha); border:1px solid var(--pauta); box-shadow:var(--sombra-papel) }
+  .entrada__comanda .comanda__linha:last-child { color:var(--receber); font-weight:650 }
+  .entrada-conteudo { padding:28px; border:1px solid var(--pauta); background:var(--folha); border-radius:var(--raio-papel) }
+}
+
+.language { display:inline-flex; gap:6px; align-items:center; color:var(--tinta-2) }
+.language select { background:var(--papel); border:none; font-size:14px; min-height:44px }
+
+@media(max-height:840px) and (max-width:899px) { .boas .paisagem { max-width:265px; margin-block:12px } .boas h1 { font-size:54px } }
+.entrada-conteudo input, .entrada-conteudo select { min-width:0 }
+.casca__conteudo h2 { overflow-wrap:anywhere }

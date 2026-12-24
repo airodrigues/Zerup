@@ -1,3 +1,5 @@
+import { tr } from "../../shared/locale";
+import { locale } from "../../shared/locale";
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronLeft, ChevronRight, ReceiptText, X } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -31,8 +33,8 @@ export function GroupChart({ group, list, me, members, select, day }: {
     ? dailyPulse(new Map(daily.map(d => [d.date, d.amountMinor])), today)
     : pulse(list.expenses, currency, today), [daily, list.expenses, currency, today]);
   const amount = list.truncated && !all.data ? null : total;
-  const title = group.groupType === "trip" ? "Total da viagem" : "Total do grupo";
-  const value = amount == null ? (all.isError ? "Indisponível" : "…") : formatMoney(amount, currency);
+  const title = group.groupType === "trip" ? tr("Total da viagem", "Trip total") : tr("Total do grupo", "Group total");
+  const value = amount == null ? (all.isError ? tr("Indisponível", "Unavailable") : "…") : formatMoney(amount, currency);
   const parts = value.split(/\s/);
   return (
     <section className="grafico" aria-label={title}>
@@ -92,7 +94,7 @@ function DayStrip({ days, currency, day, select }: {
   const start = Math.max(0, Math.min(first, last) - 20);
   const stop = Math.min(days.length, first + visible + 20);
   return <>
-    <div ref={strip} className="grafico__dias" role="group" aria-label="Gastos por dia"
+    <div ref={strip} className="grafico__dias" role="group" aria-label={tr("Gastos por dia", "Daily spending")}
       onScroll={({ currentTarget: el }) => {
         const index = Math.round(el.scrollLeft * visible / el.clientWidth);
         setFirst(Math.max(0, Math.min(last, index)));
@@ -112,9 +114,9 @@ function DayStrip({ days, currency, day, select }: {
       {stop < days.length && <div aria-hidden style={{ flex: "0 0 " + (days.length - stop) * 20 + "%" }} />}
     </div>
     {last > 0 && <div className="grafico__navegacao">
-      <button aria-label="Dias anteriores" disabled={first === 0} onClick={() => move(-1)}><ChevronLeft size={18} /></button>
+      <button aria-label={tr("Dias anteriores", "Previous days")} disabled={first === 0} onClick={() => move(-1)}><ChevronLeft size={18} /></button>
       <div aria-hidden><i style={{ width: thumb + "%", left: (100 - thumb) * first / last + "%" }} /></div>
-      <button aria-label="Próximos dias" disabled={first === last} onClick={() => move(1)}><ChevronRight size={18} /></button>
+      <button aria-label={tr("Próximos dias", "Next days")} disabled={first === last} onClick={() => move(1)}><ChevronRight size={18} /></button>
     </div>}
   </>;
 }
@@ -128,7 +130,7 @@ export function MyBalance({ group, open }: { group: GroupDetail; open: () => voi
         return (
           <span key={currency} className={amountMinor < 0 ? "saida" : ""}>
             <Icon aria-hidden="true" />
-            {amountMinor > 0 ? "Você recebe" : amountMinor < 0 ? "Você paga" : "Em dia"}
+            {amountMinor > 0 ? tr("Você recebe", "You receive") : amountMinor < 0 ? tr("Você paga", "You owe") : tr("Em dia", "Settled")}
             <b>{currency && formatMoney(Math.abs(amountMinor), currency)}</b>
             <ChevronRight size={16} aria-hidden="true" />
           </span>
@@ -141,18 +143,18 @@ export function MyBalance({ group, open }: { group: GroupDetail; open: () => voi
 function detail(e: ExpenseDto, name: (id: string) => string) {
   const payers = e.shares.filter((s) => s.paidMinor > 0).map((s) => name(s.userId));
   const count = e.shares.filter((s) => s.owedMinor > 0).length;
-  const paid = payers.length > 1 ? new Intl.ListFormat("pt-BR").format(payers) + " pagaram" : payers[0] + " pagou";
-  return paid + " · " + count + (count === 1 ? " pessoa" : " pessoas");
+  const paid = payers.length > 1 ? new Intl.ListFormat(locale).format(payers) + tr(" pagaram"," paid") : payers[0] + tr(" pagou"," paid");
+  return paid + " · " + count + (count === 1 ? tr(" pessoa"," person") : tr(" pessoas"," people"));
 }
 
 export function DailyExpenses({ groupId, list, me, day, clear }: { groupId: string; list: ExpenseList; me: string; day: string | null; clear: () => void }) {
   const fullDay = useExpenses({ groupId, date: day ?? undefined }, !!day && list.truncated);
   if (list.truncated && day) {
-    if (fullDay.isPending) return <p role="status">Carregando despesas…</p>;
-    if (fullDay.isError) return <button className="pulso__limpar" onClick={clear}>Erro ao carregar. Ver todos os dias <X size={16} /></button>;
+    if (fullDay.isPending) return <p role="status">{tr("Carregando despesas…", "Loading expenses…")}</p>;
+    if (fullDay.isError) return <button className="pulso__limpar" onClick={clear}>{tr("Erro ao carregar. Ver todos os dias", "Couldn't load. Show all days")} <X size={16} /></button>;
     list = fullDay.data;
   }
-  const names = new Map(list.people.map((p) => [p.id, p.id === me ? "Você" : primeiroNome(p.name)]));
+  const names = new Map(list.people.map((p) => [p.id, p.id === me ? tr("Você", "You") : primeiroNome(p.name)]));
   const days = new Map<string, ExpenseDto[]>();
   for (const e of list.expenses) {
     if (e.isPayment || (day && day !== e.date)) continue;
@@ -162,7 +164,7 @@ export function DailyExpenses({ groupId, list, me, day, clear }: { groupId: stri
   }
   return (
     <>
-      {day && <button className="pulso__limpar" onClick={clear}>Ver todos os dias <X size={16} /></button>}
+      {day && <button className="pulso__limpar" onClick={clear}>{tr("Ver todos os dias", "View all days")} <X size={16} /></button>}
       {!days.size && <EmptyState icone={<ReceiptText />} titulo={day ? "Nenhuma despesa neste dia" : t.grupo.semDespesas}>
         {!day && t.grupo.semDespesasTexto}
       </EmptyState>}
@@ -173,7 +175,7 @@ export function DailyExpenses({ groupId, list, me, day, clear }: { groupId: stri
             <Link key={e.id} className="compra" to={`/despesas/${e.id}`}
               data-tipo={["mercado", "hospedagem"].includes(e.categoryId) ? e.categoryId : categoryOf(e.categoryId).group}>
               <CategoryIcon categoryId={e.categoryId} />
-              <span><strong>{e.description}</strong><small>{detail(e, (id) => names.get(id) ?? "Participante")}</small></span>
+              <span><strong>{e.description}</strong><small>{detail(e, (id) => names.get(id) ?? tr("Participante", "Participant"))}</small></span>
               <b>{formatMoney(e.costMinor, e.currencyCode)}</b>
             </Link>
           ))}

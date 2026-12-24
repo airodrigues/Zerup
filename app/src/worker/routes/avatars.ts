@@ -5,7 +5,7 @@ import { z } from "zod";
 import { drawingIndex, MAX_PHOTO_BYTES, PHOTO_SIZE } from "../../shared/avatars";
 import { requireUser } from "../auth/middleware";
 import { friendships, groupMembers, users } from "../db/schema";
-import { canAdminGroups, fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 
 export const avatarRoutes = new Hono<AppEnv>();
@@ -16,7 +16,7 @@ function visible(c: Ctx) {
   const me = c.var.user.id;
   const mine = db.select({ id: groupMembers.groupId }).from(groupMembers).where(eq(groupMembers.userId, me));
   const together = db.select({ id: groupMembers.userId }).from(groupMembers)
-    .where(canAdminGroups(c) ? undefined : inArray(groupMembers.groupId, mine));
+    .where(inArray(groupMembers.groupId, mine));
   const friendsA = db.select({ id: friendships.userA }).from(friendships).where(eq(friendships.userB, me));
   const friendsB = db.select({ id: friendships.userB }).from(friendships).where(eq(friendships.userA, me));
   return or(eq(users.id, me), inArray(users.id, friendsA), inArray(users.id, friendsB), inArray(users.id, together));
@@ -69,7 +69,7 @@ function validPhoto(bytes: Uint8Array): boolean {
   return false;
 }
 
-async function discard(c: Ctx, key: string | null) {
+export async function discard(c: Ctx, key: string | null) {
   if (key?.startsWith("foto-")) {
     await storage(c).delete(photoPath(c.var.user.id, key)).catch(() => console.error("Falha ao limpar foto anterior"));
   }

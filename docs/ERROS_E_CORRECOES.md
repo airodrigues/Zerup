@@ -6,7 +6,7 @@ Consulte este arquivo antes de tarefas sensíveis ou recorrentes.
 - **Erro:** ao clarear `--pagar` no tema escuro, apenas o bloco `@media (prefers-color-scheme: dark)` foi atualizado (indentação de 4 espaços); o bloco `:root[data-layout="comanda"][data-tema="escuro"]` (2 espaços) continuou com a cor antiga.
 - **Causa raiz:** `edit_file` com target de 4 espaços casou apenas com uma das duas regras de tema escuro.
 - **Correção:** aplicar o mesmo valor nos dois seletores (`@media (prefers-color-scheme: dark)` e `[data-tema="escuro"]`) e confirmar via `read_file`.
-- **Regra definitiva:** sempre que alterar tokens de tema escuro em `tokens.css` ou `comanda.css`, verificar ambos os blocos no arquivo antes de fazer build/deploy.
+- **Regra atual:** alterar a paleta central em tokens.css e verificar a escolha manual e automática nos dois temas. Os blocos antigos foram substituídos.
 
 ## 2. Baixo contraste de `--pagar` no tema escuro quente
 - **Erro:** `--pagar: #ff8f80` sobre fundo `#1f1d1a` ficou visualmente apagado em comparação ao `--receber: #6ee7b7`.
@@ -35,3 +35,44 @@ Consulte este arquivo antes de tarefas sensíveis ou recorrentes.
 ## 6. Separação de ambiente e identidade
 - O texto da marca estava repartido entre elementos JSX e escapava à busca pelo nome completo. Centralizado em `t.app.nome`. Conferir também ícones, manifesto e nomes de chaves locais.
 - A regeneração dos tipos sem segredos de push revelou uma incompatibilidade com o ambiente local. Os campos VAPID são opcionais em `src/worker/push-env.d.ts`. Se o TypeScript mantiver erros em cache após mudar declarações globais, repetir com `npm run typecheck -- --force`.
+
+## 7. Permissões independentes da ordem de instalação
+- Desativar o modo observador deixava exceções diretas de proprietário em grupos, exportações e acertos. A primeira conta agora segue as mesmas regras das demais.
+- Em rotas novas, validar a participação e a ação no servidor. Testar com primeira conta externa ao grupo, responsável, membro fora do rateio, ex-integrante e partes de um acerto.
+- A fila compartilhada podia reenviar despesas como outra conta ou perder pendências na saída. A fila é separada por usuário e o servidor confere a identidade do reenvio.
+
+## 8. Revisão do protótipo em navegador
+- Um nome de função global colidiu com window.top e impediu a montagem das telas. Renomeado para pageHeader. Conferir sempre o HTML empacotado.
+- A data nativa apareceu em formato americano. A prévia agora mostra dia, mês e ano em português e mantém o seletor nativo. Revisado também o contraste da paisagem no Petrol e a posição da ação Salvar em telas baixas.
+
+## 9. Data e contraste do formulário real
+- O campo date nativo apareceu em formato americano mesmo com o navegador em português. Fora do foco, a data é apresentada em dia/mês/ano. A edição mantém o controle nativo e o valor ISO.
+- Avatares com fundos claros fixos herdavam letras claras no Petrol. Fixada cor de texto escura nesses fundos. Testar também participantes sem foto.
+
+## 10. Nome digitado no convite individual
+- A variável local name do convite ocultava o estado React do campo de cadastro. O nome sugerido aparecia preenchido mesmo com estado vazio, resultando em erro 400. A saudação agora usa invitedName e o campo usa o estado digitado.
+- Ao testar, usar um nome diferente da saudação e confirmar o pedido, a aprovação e a entrada em outra sessão. Reiniciar a prévia após recompilar para servir o novo bundle.
+
+## 11. Convite no celular exibia a identidade antiga
+A URL de convite montava uma tela independente com cartão verde, enquanto a verificação visual cobria a página de boas-vindas. Substituídos os estilos exclusivos pela apresentação compartilhada. Ao revisar a entrada, testar também os links diretos, inclusive sem sessão, sem enviar convites reais.
+
+## 12. Cursor difícil de localizar ao digitar o valor
+A centralização e a largura variável deslocavam a posição inicial dos dígitos. Ao testar o formulário em telas estreitas, conferir a posição do cursor com o campo vazio e preenchido e verificar se a tecla Tab leva da descrição ao valor.
+
+## 13. Data e nomes em telas estreitas
+Ao recuperar a disposição anterior, o navegador exibiu mês antes do dia e o saldo reduziu o espaço do nome do grupo. Mantida a apresentação dia/mês/ano fora do foco e permitida a quebra do nome. Conferir em 320 px com saldo não zerado e manter o seletor de data nativo durante a edição.
+
+## 14. Saldo visível em outra aba após sair
+Reproduzido com Grupos e Conta abertos no mesmo perfil. A aba de Grupos mantinha o resumo após sair em Conta. Ao testar uma mudança de sessão, verificar a aba inativa sem recarregar ou devolver o foco, depois entrar novamente e verificar as duas abas.
+
+## 15. Cadastro pelo botão de boas-vindas
+A mudança do parâmetro de consulta mantinha o componente de login montado. O formulário ativo agora acompanha a URL. Testar o botão na página inicial e o retorno ao convite, além do endereço direto.
+
+## 16. Criação offline pausada
+A política padrão de rede pausava a mutação antes do tratamento de erro que alimenta a fila. Usar networkMode always para novas despesas. A verificação deve incluir fechar a aba offline, reconectar e confirmar um único lançamento com o GUID original.
+
+## 17. Precisão na mudança de moeda
+A troca conservava as unidades mínimas sem considerar as casas decimais. Converter a representação da quantia e das partes, recusando valores inexatos. Exercitar BRL, JPY e KWD na ida e na volta.
+
+## 18. Instruções de instalação desatualizadas
+O guia ainda indicava que cadastro e recuperação estavam indisponíveis. A partir da fase 4, distinguir a simulação local do envio real. Ao documentar uma nova instalação, conferir o caminho do banco de teste, o primeiro acesso e o modo usado na compilação e na prévia.

@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { Copy, MessageCircle, NotebookPen, QrCode } from "lucide-react";
 import QRCode from "qrcode";
 import { useEffect, useState, type FormEvent } from "react";
@@ -134,6 +135,7 @@ export function GroupInviteSection({ group }: { group: GroupDetail }) {
   const avisar = useToast();
   const copiar = useCopiar();
   const [qr, setQr] = useState<string | null>(null);
+  const [auto, setAuto] = useState(false);
   const url = group.inviteCode ? `${location.origin}/g/${group.inviteCode}` : null;
 
   useEffect(() => {
@@ -155,7 +157,8 @@ export function GroupInviteSection({ group }: { group: GroupDetail }) {
   return (
     <div className="secao">
       <span className="secao__titulo">{t.conviteGrupo.titulo}</span>
-      <p className="pequeno texto-2">{t.conviteGrupo.ajuda}</p>
+      <p className="pequeno texto-2">{tr("Convite válido por 7 dias. Novos membros verão o histórico de despesas do grupo.", "This invitation expires in 7 days. New members will see the group expense history.")}</p>
+      {url ? <p>{group.autoJoin ? tr("Entrada automática", "Automatic entry") : tr("Aprovação obrigatória", "Approval required")}</p> : <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> {tr("Permitir entrada sem aprovação", "Allow joining without approval")}</label>}
       {url ? (
         <>
           {qr && <img className="qr" src={qr} alt={t.conviteGrupo.qrAlt} width={220} height={220} />}
@@ -184,7 +187,7 @@ export function GroupInviteSection({ group }: { group: GroupDetail }) {
         </>
       ) : (
         <div className="linha-acoes">
-          <Button variante="contorno" icone={<QrCode />} ocupado={action.isPending} onClick={() => action.mutate({ tipo: "gerarLink" }, { onError: erro })}>
+          <Button variante="contorno" icone={<QrCode />} ocupado={action.isPending} onClick={() => action.mutate({ tipo: "gerarLink", auto }, { onError: erro })}>
             {t.conviteGrupo.gerar}
           </Button>
         </div>

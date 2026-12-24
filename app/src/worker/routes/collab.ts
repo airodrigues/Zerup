@@ -9,13 +9,12 @@ import {
   type GroupInviteInfo,
 } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
-import { activity, comments, expenses, friendships, groupMembers, groups, users } from "../db/schema";
+import { activity, comments, expenses, accessRequests, departures, groupMembers, groups, users } from "../db/schema";
 import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { memberIds } from "../lib/ledger";
-import { orderedPair } from "../lib/people";
 import { announce, loadVisible, visiblePayment } from "./expenses";
 
 export const collabRoutes = new Hono<AppEnv>();
@@ -25,7 +24,7 @@ export const collabRoutes = new Hono<AppEnv>();
 async function groupByCode(c: Ctx) {
   const code = c.req.param("code") ?? "";
   const g = code ? (await c.var.db.select().from(groups).where(eq(groups.inviteCode, code)).limit(1))[0] : undefined;
-  if (!g || g.deletedAt !== null) fail("not_found", "Este link de grupo não vale mais. Peça um novo a quem te chamou.");
+  if (!g || g.deletedAt !== null || !g.inviteExpiresAt || g.inviteExpiresAt <= now()) fail("not_found", "Este link de grupo não vale mais. Peça um novo a quem te chamou.");
   return g;
 }
 
@@ -36,6 +35,7 @@ collabRoutes.get("/group-invites/:code", requireUser, async (c) => {
     groupId: g.id,
     groupName: g.name,
     memberCount: ids.length,
+    autoJoin: g.autoJoin,
     alreadyMember: ids.includes(c.var.user.id),
   };
   return c.json(info);
@@ -48,16 +48,14 @@ collabRoutes.post("/group-invites/:code/join", requireUser, async (c) => {
   const current = await memberIds(db, g.id);
   if (!current.includes(me.id)) {
     const t = now();
+    if (!g.autoJoin) {
+      await db.insert(accessRequests).values({ id: newId(), groupId: g.id, requester: me.id, code: g.inviteCode, expiresAt: g.inviteExpiresAt! }).onConflictDoNothing();
+      return c.json({ groupId: g.id, pending: true }, 202);
+    }
     await db.batch([
+      db.delete(departures).where(and(eq(departures.groupId,g.id),eq(departures.userId,me.id))),
       db.insert(groupMembers).values({ groupId: g.id, userId: me.id, addedBy: me.id, createdAt: t }),
       db.update(groups).set({ updatedAt: t }).where(eq(groups.id, g.id)),
-      // quem divide grupo vira amigo de todos os membros
-      ...current.map((o) =>
-        db
-          .insert(friendships)
-          .values({ id: newId(), ...orderedPair(me.id, o), createdAt: t })
-          .onConflictDoNothing(),
-      ),
     ]);
     await recordActivity(db, {
       actorId: me.id,

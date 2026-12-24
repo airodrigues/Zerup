@@ -1,7 +1,10 @@
+import { english } from "./english";
+import { en, locale } from "../shared/locale";
+import { CURRENCIES } from "../shared/money";
 import { FRASES_ATIVIDADE } from "../shared/activity-text";
 
 /** Todo texto visível do app mora aqui, para permitir outro idioma depois. */
-export const t = {
+const pt = {
   app: {
     nome: "Zerup",
     lema: "Divida despesas e acerte os saldos com seus amigos.",
@@ -38,7 +41,7 @@ export const t = {
     titulo: "Entrar",
     botao: "Entrar",
     primeiraVez: "Primeira vez por aqui? Você entra pelo link de convite que recebeu no WhatsApp.",
-    esqueci: "Não criou senha ou esqueceu? Peça um link novo a quem te convidou.",
+    esqueci: "Use sua chave de acesso se tiver cadastrado uma neste aparelho.",
   },
   vitrine: {
     titulo: "Pizza de sexta",
@@ -463,13 +466,6 @@ export const t = {
   },
 };
 
-export const MOEDAS: { code: string; nome: string }[] = [
-  { code: "BRL", nome: "Real (R$)" },
-  { code: "USD", nome: "Dólar americano (US$)" },
-  { code: "EUR", nome: "Euro (€)" },
-  { code: "ARS", nome: "Peso argentino" },
-  { code: "CLP", nome: "Peso chileno" },
-  { code: "UYU", nome: "Peso uruguaio" },
-  { code: "PYG", nome: "Guarani" },
-  { code: "GBP", nome: "Libra esterlina (£)" },
-];
+export const t: typeof pt = en ? english : pt;
+const names = new Intl.DisplayNames([locale],{type:"currency"});
+export const MOEDAS = CURRENCIES.map(c=>({code:c.code,nome:(names.of(c.code) || c.name)+" ("+c.code+")"}));

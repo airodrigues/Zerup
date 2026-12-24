@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { QrCode } from "lucide-react";
 import QRCode from "qrcode";
 import { useState } from "react";
@@ -22,8 +23,8 @@ export function InviteQr({ url }: { url: string }) {
         {image ? "Ocultar QR Code" : "Mostrar QR Code"}
       </Button>
       {image && <img className="qr" style={{ marginInline: "auto", maxWidth: "100%", height: "auto" }}
-        src={image} alt="QR Code pessoal do convite" width={220} height={220} />}
-      {failed && <p role="alert">Não foi possível gerar o QR Code. Use o link direto.</p>}
+        src={image} alt={tr("QR Code pessoal do convite", "Personal invitation QR code")} width={220} height={220} />}
+      {failed && <p role="alert">{tr("Não foi possível gerar o QR Code. Use o link direto.", "Could not generate a QR code. Use the direct link.")}</p>}
     </div>
   );
 }

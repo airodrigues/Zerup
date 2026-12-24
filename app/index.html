@@ -20,7 +20,9 @@
         l = localStorage.getItem("zerup-layout");
       } catch (e) {}
       document.documentElement.dataset.layout = l === "pulso" ? "pulso" : "comanda";
-      if (t !== "auto") document.documentElement.dataset.tema = t === "escuro" ? "escuro" : "claro";
+      if (t === "claro" || t === "escuro") document.documentElement.dataset.tema = t;
+      const dark = t === "escuro" || (t !== "claro" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.style.backgroundColor = dark ? "#141311" : "#f6f3ec";
     </script>
     <title>Zerup</title>
   </head>

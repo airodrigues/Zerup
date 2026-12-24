@@ -4,6 +4,7 @@ import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  define: { __ZERUP_TEST__: "true" },
   plugins: [
     cloudflareTest(async () => {
       const vapid = createECDH("prime256v1");
@@ -19,7 +20,6 @@ export default defineConfig({
             SETUP_TOKEN: "test-setup-token",
             PASSKEY_ORIGIN: "https://zerup.test",
             PBKDF2_ITERS: "1000",
-            ADMIN_GROUP_ACCESS: "enabled", // Exercita o modo de observador apenas nos testes.
             VAPID_PUBLIC_KEY: vapid.getPublicKey().toString("base64url"),
             VAPID_PRIVATE_KEY: Buffer.from(vapid.getPrivateKey().toString("hex").padStart(64, "0"), "hex").toString("base64url"),
             VAPID_SUBJECT: "https://zerup.test",

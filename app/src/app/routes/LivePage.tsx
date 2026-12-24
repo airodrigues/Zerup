@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Copy, MessageCircle, Plus, Trash2, UserPlus } from "lucide-react";
 import QRCode from "qrcode";
@@ -8,7 +9,7 @@ import { billTotal, computeItemized, subtotals } from "../../shared/itemized";
 import type { LiveServerMessage, LiveState } from "../../shared/live";
 import { allocate, formatMoney, parseMoney } from "../../shared/money";
 import type { Me } from "../../shared/schemas";
-import { mensagemDe } from "../api";
+import { api, mensagemDe } from "../api";
 import { copiarTexto } from "../copiar";
 import { primeiroNome } from "../format";
 import { chaveLive, useCloseLive, useLive, useLiveAction } from "../queries";
@@ -81,7 +82,10 @@ function parciais(state: LiveState): Record<string, number> {
   const totalItens = state.items.reduce((s, i) => s + i.amountMinor, 0);
   // os ajustes entram na proporção do que já foi marcado
   const parte = totalItens > 0 ? Math.round((extra * consumido) / totalItens) : 0;
-  const rateio = allocate(parte, ids.map((u) => base[u]!));
+  const rateio = allocate(
+    parte,
+    ids.map((u) => base[u]!),
+  );
   return Object.fromEntries(ids.map((u, i) => [u, base[u]! + rateio[i]!]));
 }
 
@@ -94,6 +98,22 @@ export function LivePage({ me }: { me: Me }) {
   const close = useCloseLive(id);
   const avisar = useToast();
   const [selectedPerson, setComoQuem] = useState(me.id);
+  const [guestUrl, setGuestUrl] = useState("");
+  const [issuing, setIssuing] = useState(false);
+  async function guestLink(seat: string, revoke: boolean) {
+    setIssuing(true);
+    try {
+      const reply = await api<{ token?: string }>("/guest/link", { body: { id, seat, revoke } });
+      if (reply.token) {
+        setGuestUrl(location.origin + "/mesa#" + reply.token);
+        setChamando(true);
+      } else avisar(tr("Link revogado", "Link revoked"));
+    } catch (e) {
+      avisar(mensagemDe(e), { erro: true });
+    } finally {
+      setIssuing(false);
+    }
+  }
   const [chamando, setChamando] = useState(false);
   const [novaPessoa, setNovaPessoa] = useState(false);
   const [novoItem, setNovoItem] = useState(false);
@@ -109,7 +129,9 @@ export function LivePage({ me }: { me: Me }) {
   }
 
   const s = live.data;
-  const comoQuem = s.participants.some(p => p.id === selectedPerson) ? selectedPerson : s.participants[0]?.id ?? "";
+  const comoQuem = s.participants.some((p) => p.id === selectedPerson)
+    ? selectedPerson
+    : (s.participants[0]?.id ?? "");
   const criador = s.creatorId === me.id;
   const nomes = new Map(s.participants.map((p) => [p.id, p.name]));
   const dinheiro = (n: number) => formatMoney(n, s.currencyCode);
@@ -140,7 +162,9 @@ export function LivePage({ me }: { me: Me }) {
           <ArrowLeft aria-hidden="true" />
         </IconButton>
         <span className="topo-interno__titulo" />
-        <span className={conectado ? "sinal sinal--ok" : "sinal"}>{conectado ? t.aoVivo.botao : t.aoVivo.semSinal}</span>
+        <span className={conectado ? "sinal sinal--ok" : "sinal"}>
+          {conectado ? t.aoVivo.botao : t.aoVivo.semSinal}
+        </span>
       </div>
 
       <div className="despesa-topo">
@@ -168,12 +192,39 @@ export function LivePage({ me }: { me: Me }) {
           <span className="secao__titulo">{t.aoVivo.marcandoPor}</span>
           <div className="fichas">
             {s.participants.map((p) => (
-              <button key={p.id} type="button" className="ficha" aria-pressed={comoQuem === p.id} onClick={() => setComoQuem(p.id)}>
+              <button
+                key={p.id}
+                type="button"
+                className="ficha"
+                aria-pressed={comoQuem === p.id}
+                onClick={() => setComoQuem(p.id)}
+              >
                 <Avatar nome={p.name} id={p.id} tamanho="pequeno" />
                 {p.id === me.id ? t.despesa.voce : primeiroNome(p.name)}
               </button>
             ))}
           </div>
+          {comoQuem !== me.id && (
+            <details className="extras-despesa">
+              <summary>
+                {tr("Convidar sem conta", "Invite without an account")} · {nomes.get(comoQuem)}
+              </summary>
+              <p className="pequeno">
+                {tr(
+                  "Só para participantes sem conta. Quem receber o link poderá marcar itens por essa pessoa por até 4 horas. Gerar um novo link invalida o anterior.",
+                  "Only for people without accounts. Anyone with this link can claim their items for up to 4 hours. A new link replaces the previous one.",
+                )}
+              </p>
+              <div className="linha-acoes">
+                <Button disabled={issuing} onClick={() => guestLink(comoQuem, false)}>
+                  {tr("Gerar QR Code", "Create QR code")}
+                </Button>
+                <Button disabled={issuing} variante="contorno" onClick={() => guestLink(comoQuem, true)}>
+                  {tr("Revogar link", "Revoke link")}
+                </Button>
+              </div>
+            </details>
+          )}
         </div>
       )}
 
@@ -209,7 +260,10 @@ export function LivePage({ me }: { me: Me }) {
                 <span className="item-vivo__valor">{dinheiro(item.amountMinor)}</span>
               </button>
               {criador && (
-                <IconButton rotulo={`${t.aoVivo.removerItem}: ${item.name}`} onClick={() => action.mutate({ tipo: "removerItem", itemId: item.id }, { onError: erro })}>
+                <IconButton
+                  rotulo={`${t.aoVivo.removerItem}: ${item.name}`}
+                  onClick={() => action.mutate({ tipo: "removerItem", itemId: item.id }, { onError: erro })}
+                >
                   <Trash2 aria-hidden="true" width={18} height={18} />
                 </IconButton>
               )}
@@ -247,7 +301,12 @@ export function LivePage({ me }: { me: Me }) {
             largo
             ocupado={close.isPending}
             disabled={soltos > 0}
-            onClick={() => close.mutate(undefined, { onSuccess: (res) => navigate(`/despesas/${res.expenseId}`, { replace: true }), onError: erro })}
+            onClick={() =>
+              close.mutate(undefined, {
+                onSuccess: (res) => navigate(`/despesas/${res.expenseId}`, { replace: true }),
+                onError: erro,
+              })
+            }
           >
             {t.aoVivo.fechar}
           </Button>
@@ -256,14 +315,33 @@ export function LivePage({ me }: { me: Me }) {
         )}
       </div>
 
-      <ShareSheet aberta={chamando} aoFechar={() => setChamando(false)} titulo={s.title} url={url} />
+      <ShareSheet
+        key={guestUrl || url}
+        aberta={chamando}
+        aoFechar={() => {
+          setChamando(false);
+          setGuestUrl("");
+        }}
+        titulo={s.title}
+        url={guestUrl || url}
+      />
       <PersonSheet aberta={novaPessoa} aoFechar={() => setNovaPessoa(false)} liveId={id} />
       <ItemSheet aberta={novoItem} aoFechar={() => setNovoItem(false)} liveId={id} moeda={s.currencyCode} />
     </>
   );
 }
 
-function ShareSheet({ aberta, aoFechar, titulo, url }: { aberta: boolean; aoFechar: () => void; titulo: string; url: string }) {
+function ShareSheet({
+  aberta,
+  aoFechar,
+  titulo,
+  url,
+}: {
+  aberta: boolean;
+  aoFechar: () => void;
+  titulo: string;
+  url: string;
+}) {
   const avisar = useToast();
   const [qr, setQr] = useState<string | null>(null);
   useEffect(() => {
@@ -279,10 +357,22 @@ function ShareSheet({ aberta, aoFechar, titulo, url }: { aberta: boolean; aoFech
   return (
     <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.aoVivo.compartilhar}>
       <div className="pilha pilha--folgada">
-        <p className="texto-2">{t.aoVivo.compartilharAjuda}</p>
+        <p className="texto-2">
+          {url.includes("/mesa#")
+            ? tr(
+                "Link individual. Compartilhe somente com a pessoa selecionada.",
+                "Private link. Share only with the selected guest.",
+              )
+            : t.aoVivo.compartilharAjuda}
+        </p>
         {qr && <img className="qr" src={qr} alt={t.conviteGrupo.qrAlt} width={220} height={220} />}
         <div className="pilha">
-          <a className={classeBotao({ variante: "whatsapp", largo: true })} href={whatsappShareLink(t.aoVivo.texto(titulo, url))} target="_blank" rel="noopener noreferrer">
+          <a
+            className={classeBotao({ variante: "whatsapp", largo: true })}
+            href={whatsappShareLink(t.aoVivo.texto(titulo, url))}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <span className="botao__icone" aria-hidden="true">
               <MessageCircle />
             </span>
@@ -328,7 +418,11 @@ function PersonSheet({ aberta, aoFechar, liveId }: { aberta: boolean; aoFechar: 
   return (
     <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.aoVivo.adicionarPessoa}>
       <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
-        {action.isError && <p className="aviso" role="alert">{mensagemDe(action.error)}</p>}
+        {action.isError && (
+          <p className="aviso" role="alert">
+            {mensagemDe(action.error)}
+          </p>
+        )}
         <div className="pilha">
           <Field rotulo={t.campos.nome} value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
           <PhoneField rotulo={t.amigos.celularOpcional} valor={phone} aoMudar={setPhone} />
@@ -341,7 +435,17 @@ function PersonSheet({ aberta, aoFechar, liveId }: { aberta: boolean; aoFechar: 
   );
 }
 
-function ItemSheet({ aberta, aoFechar, liveId, moeda }: { aberta: boolean; aoFechar: () => void; liveId: string; moeda: string }) {
+function ItemSheet({
+  aberta,
+  aoFechar,
+  liveId,
+  moeda,
+}: {
+  aberta: boolean;
+  aoFechar: () => void;
+  liveId: string;
+  moeda: string;
+}) {
   const action = useLiveAction(liveId);
   const [name, setName] = useState("");
   const [valor, setValor] = useState("");
@@ -366,10 +470,20 @@ function ItemSheet({ aberta, aoFechar, liveId, moeda }: { aberta: boolean; aoFec
   return (
     <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.aoVivo.adicionarItem}>
       <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
-        {action.isError && <p className="aviso" role="alert">{mensagemDe(action.error)}</p>}
+        {action.isError && (
+          <p className="aviso" role="alert">
+            {mensagemDe(action.error)}
+          </p>
+        )}
         <div className="pilha">
           <Field rotulo={t.aoVivo.item} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
-          <Field rotulo={t.despesa.valor} inputMode="decimal" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
+          <Field
+            rotulo={t.despesa.valor}
+            inputMode="decimal"
+            placeholder="0,00"
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+          />
         </div>
         <Button type="submit" largo ocupado={action.isPending} disabled={!name.trim() || !minor}>
           {t.aoVivo.adicionarItem}

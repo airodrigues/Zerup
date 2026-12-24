@@ -17,5 +17,15 @@
 - Despesas com `repeatInterval !== "never"` geram novas ocorrências via cron diário (`09:00 UTC` / `06:00 BRT`).
 - A recorrência agenda apenas datas futuras (`nextRepeatDate > hoje`), nunca preenchendo o passado.
 
-## Permissões e Admin
-- A instalação local cria o proprietário com token. O acesso de observador está desligado no aplicativo e habilitado na suíte para cobrir esse comportamento. Ainda há permissões diretas de `isOwner` a revisar antes de uso público.
+## Participação e permissões
+- A conta identifica quem entra. Participantes sem conta podem constar no rateio apenas pelo nome. O nome não vincula pessoas automaticamente.
+- O criador é o responsável atual pela gestão. Pode transferir essa função para outro integrante com conta. Somente ele altera configurações, gerencia participantes e convites, fecha, reabre, exclui e restaura o grupo. Não há administrador global ou segundo papel de gestão.
+- Qualquer membro pode consultar e corrigir despesas abertas do grupo, inclusive fora do próprio rateio. O registro conserva a autoria original, guarda versões anteriores e avisa os envolvidos. Despesas particulares, fotos dos recibos e acertos têm autorização específica.
+- Estar no mesmo grupo não cria amizade. Convites coletivos valem sete dias e exigem aprovação por padrão. O responsável pode habilitar entrada automática. Convites individuais de grupo sempre exigem aprovação para assumir uma participação. O histórico transferido se limita ao grupo.
+- Qualquer participante pode sair mesmo com saldo pendente. O responsável transfere a gestão antes. A saída encerra o acesso ao grupo, preserva lançamentos e mantém os próprios saldos. Recorrências envolvendo quem saiu são interrompidas.
+- Entre contas, o aviso do pagador aguarda confirmação do recebedor, que também pode contestar. O pagador pode cancelar o aviso. O recebimento registrado diretamente pelo credor já afeta o saldo. Se uma parte não possui conta, o responsável pode registrar manualmente. Nenhuma operação representa verificação bancária.
+
+## Acesso público e saída definitiva
+- O cadastro por e-mail dispensa telefone. Contas existentes podem vincular um e-mail próprio. Participar de grupo continua dependendo das regras do convite. A recuperação não transfere a titularidade de participações.
+- A mesa usa um QR por pessoa sem conta, limitado a quatro horas e à duração da mesa. Substituir, revogar ou fechar invalida o link. Participar por ele não cria credenciais de acesso ao grupo.
+- A exclusão exige resolver pagamentos, saldos e gestão de grupos ativos. A identidade financeira continua sem acesso, com nome genérico e sem credenciais. O histórico de despesas e anexos de terceiros não é apagado. O JSON pessoal cobre perfil, vínculos, parcelas, mensagens próprias e pagamentos. O CSV do grupo continua separado.

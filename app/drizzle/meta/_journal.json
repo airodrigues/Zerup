@@ -64,6 +64,27 @@
       "when": 1797106355162,
       "tag": "0008_pix_fechamento",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797473986589,
+      "tag": "0009_participacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797474009196,
+      "tag": "0010_remover_privilegio",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1797554724166,
+      "tag": "0011_public_access",
+      "breakpoints": true
     }
   ]
 }

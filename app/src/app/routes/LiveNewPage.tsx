@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -6,7 +7,7 @@ import type { ReceiptSuggestion } from "../../shared/receipt";
 import type { Me, Person } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { hojeISO } from "../format";
-import { useCreateLive, useGroup, useGroups, usePeople } from "../queries";
+import { useAddPerson, useCreateLive, useGroup, useGroups, usePeople } from "../queries";
 import { t } from "../strings";
 import { Avatar, EmptyState, Loading } from "../ui/bits";
 import { Button, IconButton } from "../ui/Button";
@@ -26,6 +27,20 @@ export function LiveNewPage({ me }: { me: Me }) {
   const groups = useGroups();
   const people = usePeople();
   const create = useCreateLive();
+  const add = useAddPerson();
+  const [guest, setGuest] = useState("");
+  function includeGuest() {
+    if (!guest.trim() || add.isPending) return;
+    add.mutate(
+      { name: guest.trim() },
+      {
+        onSuccess: ({ person }) => {
+          setFriendIds((ids) => new Set([...ids, person.id]));
+          setGuest("");
+        },
+      },
+    );
+  }
 
   const [title, setTitle] = useState("");
   const [currency, setCurrency] = useState(me.defaultCurrency);
@@ -48,13 +63,24 @@ export function LiveNewPage({ me }: { me: Me }) {
   const itens = linhas
     .map((l) => ({ name: l.nome.trim(), amountMinor: parseMoney(l.valor, currency) }))
     .filter((i): i is { name: string; amountMinor: number } => i.name !== "" && !!i.amountMinor && i.amountMinor > 0);
-  const linhaIncompleta = linhas.some((l) => (l.nome.trim() !== "") !== (l.valor.trim() !== "") || (l.valor.trim() !== "" && !parseMoney(l.valor, currency)));
+  const linhaIncompleta = linhas.some(
+    (l) =>
+      (l.nome.trim() !== "") !== (l.valor.trim() !== "") || (l.valor.trim() !== "" && !parseMoney(l.valor, currency)),
+  );
   const subtotal = itens.reduce((s, i) => s + i.amountMinor, 0);
   const extras = ajustes
     .map((a) => ({ name: a.nome.trim(), amountMinor: (parseMoney(a.valor, currency) ?? 0) * (a.desconto ? -1 : 1) }))
     .filter((a) => a.name !== "" && a.amountMinor !== 0);
   const total = subtotal + extras.reduce((s, a) => s + a.amountMinor, 0);
-  const pronto = title.trim() !== "" && itens.length > 0 && !linhaIncompleta && total > 0 && participantes.length >= 2 && participantes.some((p) => p.id === payer);
+  const pronto =
+    !add.isPending &&
+    (groupId !== "" || !guest.trim()) &&
+    title.trim() !== "" &&
+    itens.length > 0 &&
+    !linhaIncompleta &&
+    total > 0 &&
+    participantes.length >= 2 &&
+    participantes.some((p) => p.id === payer);
 
   const mudaLinha = (chave: number, campo: "nome" | "valor", v: string) =>
     setLinhas((atual) => atual.map((l) => (l.chave === chave ? { ...l, [campo]: v } : l)));
@@ -64,7 +90,9 @@ export function LiveNewPage({ me }: { me: Me }) {
     // setter funcional: o que a pessoa digitou enquanto a leitura corria não é apagado
     if (s.merchant) setTitle((atual) => (atual.trim() ? atual : s.merchant!));
     if (s.items.length > 0) {
-      setLinhas(s.items.map((i) => ({ chave: proxima++, nome: i.name, valor: formatMoneyInput(i.amountMinor, currency) })));
+      setLinhas(
+        s.items.map((i) => ({ chave: proxima++, nome: i.name, valor: formatMoneyInput(i.amountMinor, currency) })),
+      );
       setAjustes(
         s.adjustments.map((a) => ({
           chave: proxima++,
@@ -76,7 +104,13 @@ export function LiveNewPage({ me }: { me: Me }) {
     } else if (s.totalMinor) {
       // recibo só com o valor (maquininha de cartão): o total entra como uma linha única,
       // para a pessoa ver o que foi lido e, se quiser, desmembrar em itens
-      setLinhas([{ chave: proxima++, nome: s.merchant ?? t.leitura.linhaUnica, valor: formatMoneyInput(s.totalMinor, currency) }]);
+      setLinhas([
+        {
+          chave: proxima++,
+          nome: s.merchant ?? t.leitura.linhaUnica,
+          valor: formatMoneyInput(s.totalMinor, currency),
+        },
+      ]);
       setAjustes([]);
     }
   }
@@ -85,7 +119,10 @@ export function LiveNewPage({ me }: { me: Me }) {
     const dez = Math.round(subtotal / 10);
     const decimals = CURRENCIES.find((c) => c.code === currency)?.decimals ?? 2;
     const texto = (dez / 10 ** decimals).toFixed(decimals).replace(".", ",");
-    setAjustes((a) => [...a.filter((x) => x.nome !== "Taxa de serviço"), { chave: proxima++, nome: "Taxa de serviço", valor: texto, desconto: false }]);
+    setAjustes((a) => [
+      ...a.filter((x) => x.nome !== tr("Taxa de serviço", "Service fee")),
+      { chave: proxima++, nome: tr("Taxa de serviço", "Service fee"), valor: texto, desconto: false },
+    ]);
   }
 
   function enviar(e: FormEvent) {
@@ -120,18 +157,60 @@ export function LiveNewPage({ me }: { me: Me }) {
       <form className="formulario" onSubmit={enviar} noValidate>
         <p className="texto-2">{t.aoVivo.intro}</p>
         <ScanButton rotulo={t.leitura.botaoConta} moeda={currency} aoLer={preencher} />
-        {create.isError && <p className="aviso" role="alert">{mensagemDe(create.error)}</p>}
+        {create.isError && (
+          <p className="aviso" role="alert">
+            {mensagemDe(create.error)}
+          </p>
+        )}
 
         <div className="pilha">
-          <Field rotulo={t.aoVivo.titulo} placeholder={t.aoVivo.tituloExemplo} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} autoFocus />
+          <Field
+            rotulo={t.aoVivo.titulo}
+            placeholder={t.aoVivo.tituloExemplo}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            maxLength={120}
+            autoFocus
+          />
           <SelectField rotulo={t.despesa.comQuem} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
             <option value="">{t.despesa.semGrupo}</option>
-            {[...groups.data!.groups, ...(groups.data!.observing ?? []).filter(g => !g.deletedAt)].map((g) => (
+            {groups.data!.groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
             ))}
           </SelectField>
+          {!groupId && (
+            <details className="extras-despesa" open={!people.data?.length || !!guest}>
+              <summary>{tr("Adicionar pessoa sem conta", "Add a person without an account")}</summary>
+              <p className="pequeno texto-2">
+                {tr(
+                  "O nome ficará na lista de amigos. Depois de iniciar, selecione a pessoa para gerar o QR individual.",
+                  "Their name will stay on your friends list. After starting, select them to create a personal QR code.",
+                )}
+              </p>
+              <Field
+                rotulo={t.campos.nome}
+                value={guest}
+                maxLength={60}
+                onChange={(e) => setGuest(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    includeGuest();
+                  }
+                }}
+              />
+              <Button variante="contorno" ocupado={add.isPending} disabled={!guest.trim()} onClick={includeGuest}>
+                {t.amigos.adicionarBotao}
+              </Button>
+              {add.isError && (
+                <p role="alert" className="aviso">
+                  {mensagemDe(add.error)}
+                </p>
+              )}
+            </details>
+          )}
           {!groupId && (
             <div className="fichas">
               {people.data!.map((p) => (
@@ -156,8 +235,14 @@ export function LiveNewPage({ me }: { me: Me }) {
             </div>
           )}
           <div className="formulario__duplo">
-            <SelectField rotulo={t.aoVivo.pagou} value={participantes.some((p) => p.id === payer) ? payer : ""} onChange={(e) => setPayer(e.target.value)}>
-              {!participantes.some((p) => p.id === payer) && <option value="">Escolha quem pagou</option>}
+            <SelectField
+              rotulo={t.aoVivo.pagou}
+              value={participantes.some((p) => p.id === payer) ? payer : ""}
+              onChange={(e) => setPayer(e.target.value)}
+            >
+              {!participantes.some((p) => p.id === payer) && (
+                <option value="">{tr("Escolha quem pagou", "Choose who paid")}</option>
+              )}
               {participantes.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.id === me.id ? t.despesa.voce : p.name}
@@ -190,18 +275,27 @@ export function LiveNewPage({ me }: { me: Me }) {
                 className="campo__entrada"
                 style={{ textAlign: "right" }}
                 inputMode="decimal"
-                placeholder="0,00"
+                placeholder={formatMoneyInput(0, currency)}
                 aria-label={`${t.despesa.valor} ${i + 1}`}
                 value={l.valor}
                 onChange={(e) => mudaLinha(l.chave, "valor", e.target.value)}
               />
-              <IconButton rotulo={t.aoVivo.removerItem} disabled={linhas.length === 1} onClick={() => setLinhas((a) => a.filter((x) => x.chave !== l.chave))}>
+              <IconButton
+                rotulo={t.aoVivo.removerItem}
+                disabled={linhas.length === 1}
+                onClick={() => setLinhas((a) => a.filter((x) => x.chave !== l.chave))}
+              >
                 <Trash2 aria-hidden="true" width={20} height={20} />
               </IconButton>
             </div>
           ))}
           <div className="linha-acoes">
-            <Button variante="contorno" pequeno icone={<Plus />} onClick={() => setLinhas((a) => [...a, novaLinha()])}>
+            <Button
+              variante="contorno"
+              pequeno
+              icone={<Plus />}
+              onClick={() => setLinhas((a) => [...a, novaLinha()])}
+            >
               {t.aoVivo.adicionarItem}
             </Button>
           </div>
@@ -218,18 +312,25 @@ export function LiveNewPage({ me }: { me: Me }) {
                   aria-label={t.aoVivo.ajusteNome}
                   value={a.nome}
                   maxLength={80}
-                  onChange={(e) => setAjustes((at) => at.map((x) => (x.chave === a.chave ? { ...x, nome: e.target.value } : x)))}
+                  onChange={(e) =>
+                    setAjustes((at) => at.map((x) => (x.chave === a.chave ? { ...x, nome: e.target.value } : x)))
+                  }
                 />
                 <input
                   className="campo__entrada"
                   style={{ textAlign: "right" }}
                   inputMode="decimal"
-                  placeholder="0,00"
+                  placeholder={formatMoneyInput(0, currency)}
                   aria-label={t.despesa.valor}
                   value={a.valor}
-                  onChange={(e) => setAjustes((at) => at.map((x) => (x.chave === a.chave ? { ...x, valor: e.target.value } : x)))}
+                  onChange={(e) =>
+                    setAjustes((at) => at.map((x) => (x.chave === a.chave ? { ...x, valor: e.target.value } : x)))
+                  }
                 />
-                <IconButton rotulo={t.aoVivo.removerItem} onClick={() => setAjustes((at) => at.filter((x) => x.chave !== a.chave))}>
+                <IconButton
+                  rotulo={t.aoVivo.removerItem}
+                  onClick={() => setAjustes((at) => at.filter((x) => x.chave !== a.chave))}
+                >
                   <Trash2 aria-hidden="true" width={20} height={20} />
                 </IconButton>
               </div>
@@ -237,7 +338,11 @@ export function LiveNewPage({ me }: { me: Me }) {
                 <input
                   type="checkbox"
                   checked={a.desconto}
-                  onChange={(e) => setAjustes((at) => at.map((x) => (x.chave === a.chave ? { ...x, desconto: e.target.checked } : x)))}
+                  onChange={(e) =>
+                    setAjustes((at) =>
+                      at.map((x) => (x.chave === a.chave ? { ...x, desconto: e.target.checked } : x)),
+                    )
+                  }
                 />
                 <span>{t.aoVivo.desconto}</span>
               </label>
@@ -247,7 +352,12 @@ export function LiveNewPage({ me }: { me: Me }) {
             <Button variante="contorno" pequeno disabled={subtotal === 0} onClick={servico}>
               {t.aoVivo.servico}
             </Button>
-            <Button variante="quieto" pequeno icone={<Plus />} onClick={() => setAjustes((a) => [...a, { chave: proxima++, nome: "", valor: "", desconto: false }])}>
+            <Button
+              variante="quieto"
+              pequeno
+              icone={<Plus />}
+              onClick={() => setAjustes((a) => [...a, { chave: proxima++, nome: "", valor: "", desconto: false }])}
+            >
               {t.aoVivo.adicionarAjuste}
             </Button>
           </div>

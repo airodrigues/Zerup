@@ -45,7 +45,7 @@ it("avisa uma vez, restringe a chave ao acerto atual e permite pagar e reabrir",
   expect((await read(bia.cookie)).body.key).toBe(pix.key);
   expect((await call("POST","/api/expenses",{cookie,body:{...entry,guid:crypto.randomUUID()}})).status).toBe(409);
   expect((await call("DELETE","/api/expenses/"+expense.id,{cookie})).status).toBe(409);
-  expect((await call("POST","/api/payments",{cookie,body:{guid:crypto.randomUUID(),groupId,fromUserId:me.id,toUserId:bia.id,amountMinor:1000,currencyCode:"BRL",date:entry.date}})).status).toBe(200);
+  expect((await call("POST","/api/payments",{cookie:bia.cookie,body:{guid:crypto.randomUUID(),groupId,fromUserId:me.id,toUserId:bia.id,amountMinor:1000,currencyCode:"BRL",date:entry.date}})).status).toBe(200);
   expect((await read(cookie)).status).toBe(409);
   expect((await read(cookie,2001)).body.code).toContain("540520.01");
   expect((await call("PUT","/api/me/pix",{cookie:bia.cookie,body:null})).status).toBe(200);
@@ -71,12 +71,12 @@ it("preserva os destinatários dos demais Pix depois de um acerto parcial", asyn
   } });
   const g = (await call("GET", path, { cookie })).body.group;
   expect((await call("POST", path+"/closing", { cookie, body: { close: true, version: g.version, debts: g.debts } })).status).toBe(200);
-  const pay = () => call("POST", "/api/payments", { cookie, body: {
+  const pay = () => call("POST", "/api/payments", { cookie:x.cookie, body: {
     guid: crypto.randomUUID(), groupId, fromUserId: a, toUserId: x.id, amountMinor: 5000, currencyCode: "BRL", date,
   } });
   expect((await pay()).status).toBe(200);
   expect((await pay()).status).toBe(409);
-  const after = (await call("GET", path, { cookie })).body.group;
+  const after = (await call("GET", path, { cookie:b.cookie })).body.group;
   expect(after.debts).toContainEqual({ from: b.id, to: y.id, amount: 7000, currency: "BRL" });
   const friend = await call("GET", "/api/friends/" + x.id, { cookie });
   expect(friend.body.contexts.find((c:any) => c.groupName === "Acampamento").balances).toEqual([{currency:"BRL", amountMinor:-4000}]);

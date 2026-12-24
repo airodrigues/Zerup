@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { Camera, Check, ImagePlus, Minus, Plus } from "lucide-react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { AVATAR_ITEMS, MAX_PHOTO_BYTES, PHOTO_SIZE } from "../../shared/avatars";
@@ -13,7 +14,7 @@ export function ProfileAvatar({ me }: { me: Me }) {
   const [open, setOpen] = useState(false);
   const current = useContext(AvatarContext)[me.id] ?? null;
   return <>
-    <button className="perfil-avatar" aria-label="Alterar foto ou avatar" onClick={() => setOpen(true)}>
+    <button className="perfil-avatar" aria-label={tr("Alterar foto ou avatar", "Change photo or avatar")} onClick={() => setOpen(true)}>
       <Avatar nome={me.name} id={me.id} tamanho="grande" />
       <span><Camera size={16} /></span>
     </button>
@@ -67,7 +68,7 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
   async function readPhoto(photo: File) {
     setError("");
     if (photo.size > 32 * 1024 * 1024 || photo.type === "image/svg+xml") {
-      setError("Escolha uma foto de até 32 MB em JPG, PNG ou WebP.");
+      setError(tr("Escolha uma foto de até 32 MB em JPG, PNG ou WebP.", "Choose a JPG, PNG or WebP photo up to 32 MB."));
       return;
     }
     setReading(true);
@@ -82,7 +83,7 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
     } catch {
       pending.current = null;
       URL.revokeObjectURL(source.src);
-      setError("Não consegui abrir a imagem. Tente uma foto em JPG, PNG ou WebP.");
+      setError(tr("Não consegui abrir a imagem. Tente uma foto em JPG, PNG ou WebP.", "Unable to open image. Try JPG, PNG or WebP."));
     } finally {
       setReading(false);
     }
@@ -107,7 +108,7 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
         if (!blob || blob.size > MAX_PHOTO_BYTES) {
           const smaller = await encode(canvas.current, .72);
           if (!smaller || smaller.size > MAX_PHOTO_BYTES) {
-            setError("Não consegui preparar a foto. Escolha outra imagem.");
+            setError(tr("Não consegui preparar a foto. Escolha outra imagem.", "Unable to prepare photo. Choose another image."));
             return;
           }
           choice = smaller;
@@ -125,7 +126,7 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
 
   return <Sheet aberta aoFechar={close} titulo={image ? "Ajustar foto" : "Seu avatar"}>
     <div className="escolher-avatar">
-      <input hidden type="file" ref={file} accept="image/*" aria-label="Arquivo da foto"
+      <input hidden type="file" ref={file} accept="image/*" aria-label={tr("Arquivo da foto", "Photo file")}
         onChange={e => {
           const first = e.target.files?.[0];
           e.target.value = "";
@@ -133,7 +134,7 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
         }} />
       {image ? <div className="avatar-recorte">
         <canvas width={PHOTO_SIZE} height={PHOTO_SIZE} ref={canvas} tabIndex={0}
-          aria-label="Arraste a imagem ou use as setas para ajustar a posição"
+          aria-label={tr("Arraste a imagem ou use as setas para ajustar a posição", "Drag or use the arrow keys to adjust the position")}
           onPointerDown={e => {
             if (!e.isPrimary) return;
             e.currentTarget.setPointerCapture(e.pointerId);
@@ -148,16 +149,16 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
               y: crop.y + (e.key === "ArrowDown" ? .04 : e.key === "ArrowUp" ? -.04 : 0),
             }));
           }} />
-        <p className="pequeno texto-2">Arraste a foto para enquadrar o rosto.</p>
-        <div><Minus size={18} /><input type="range" aria-label="Zoom da foto" min={1} max={3} step={.01} value={crop.zoom}
+        <p className="pequeno texto-2">{tr("Arraste a foto para enquadrar o rosto.", "Drag to frame your face.")}</p>
+        <div><Minus size={18} /><input type="range" aria-label={tr("Zoom da foto", "Photo zoom")} min={1} max={3} step={.01} value={crop.zoom}
           onChange={e => setCrop(clampCrop(image, { ...crop, zoom: Number(e.target.value) }))} /><Plus size={18} /></div>
-        <Button variante="quieto" onClick={() => file.current?.click()} disabled={busy}>Escolher outra foto</Button>
+        <Button variante="quieto" onClick={() => file.current?.click()} disabled={busy}>{tr("Escolher outra foto", "Choose another photo")}</Button>
       </div> : <>
         <div className="avatar-opcoes">
           <Avatar nome={me.name} id={me.id} escolha={selected} tamanho="grande" />
           <div>
-            <Button pequeno variante="contorno" icone={<ImagePlus />} onClick={() => file.current?.click()} disabled={busy}>Escolher foto</Button>
-            <Button pequeno variante="quieto" onClick={() => { setSelected(null); setError(""); }} disabled={busy || !selected}>Usar iniciais</Button>
+            <Button pequeno variante="contorno" icone={<ImagePlus />} onClick={() => file.current?.click()} disabled={busy}>{tr("Escolher foto", "Choose photo")}</Button>
+            <Button pequeno variante="quieto" onClick={() => { setSelected(null); setError(""); }} disabled={busy || !selected}>{tr("Usar iniciais", "Use initials")}</Button>
           </div>
         </div>
         {([["Pessoas", "pessoas"], ["Bichos", "bichos"]] as const).map(([title, group]) => <div key={title}>
@@ -175,7 +176,7 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
       </>}
       {error && <p role="alert" className="aviso">{error}</p>}
       <div className="avatar-salvar">
-        {image && <Button variante="quieto" disabled={busy} onClick={() => { setImage(null); setError(""); }}>Voltar</Button>}
+        {image && <Button variante="quieto" disabled={busy} onClick={() => { setImage(null); setError(""); }}>{tr("Voltar", "Back")}</Button>}
         <Button largo ocupado={busy} disabled={!image && selected === current} onClick={confirm}>{image ? "Salvar foto" : "Salvar avatar"}</Button>
       </div>
     </div>

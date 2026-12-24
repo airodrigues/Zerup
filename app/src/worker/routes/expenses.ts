@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { z } from "zod";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY, PAYMENT_CATEGORY } from "../../shared/categories";
 import { formatMoney } from "../../shared/money";
@@ -12,8 +13,8 @@ import {
 } from "../../shared/schemas";
 import { computeSplit, validatePaid, type SplitError } from "../../shared/split";
 import { requireUser } from "../auth/middleware";
-import { expenses, groups, groupMembers, shares, type ExpenseRow } from "../db/schema";
-import { canAdminGroups, fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { departures, reports, users, revisions, expenses, groups, groupMembers, shares, type ExpenseRow } from "../db/schema";
+import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, sha256Hex } from "../lib/ids";
 import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
@@ -59,11 +60,14 @@ export async function checkContext(c: Ctx, groupId: string | null, participantId
   const me = c.var.user.id;
   if (groupId !== null) {
     const g = (await db.select().from(groups).where(eq(groups.id, groupId)).limit(1))[0];
-    if (!g || (!canAdminGroups(c) && !(await isMember(db, groupId, me)))) fail("not_found", "Grupo não encontrado.");
+    const former = payment ? await db.select().from(departures).where(eq(departures.groupId,groupId)) : [];
+    const left = new Set(former.map(p => p.userId));
+    if (!g || (!left.has(me) && !await isMember(db, groupId, me))) fail("not_found", "Grupo não encontrado.");
     if (g.deletedAt !== null) fail("gone", "Este grupo foi excluído.");
     if (g.closedAt !== null && !payment) fail("conflict", "Reabra a conta para alterar as despesas.");
     const members = new Set(await memberIds(db, groupId));
-    if (!participantIds.every((id) => members.has(id))) fail("invalid", "Há alguém na despesa que não está no grupo.");
+    if (payment && participantIds.some(id => left.has(id)) && !participantIds.includes(me)) fail("forbidden", "Acerto privado.");
+    if (!participantIds.every((id) => members.has(id) || left.has(id))) fail("invalid", "Há alguém na despesa que não está no grupo.");
     return g;
   }
   if (!participantIds.includes(me)) fail("invalid", "Fora de grupo, você precisa fazer parte da despesa.");
@@ -81,7 +85,7 @@ export async function loadVisible(c: Ctx, id: string): Promise<{ expense: Expens
   const shareRows = await db.select().from(shares).where(eq(shares.expenseId, id));
   const involved = shareRows.some((s) => s.userId === me);
   const visible = e.groupId === null ? involved :
-    (canAdminGroups(c) || await isMember(db, e.groupId, me)) && (!e.isPayment || c.var.user.isOwner || involved);
+    (e.isPayment ? involved : await isMember(db, e.groupId, me));
   if (!visible) fail("not_found", "Despesa não encontrada.");
   return { expense: e, shareRows };
 }
@@ -118,8 +122,9 @@ async function reply(c: Ctx, id: string) {
   const { expense, shareRows } = await loadVisible(c, id);
   const dto = (await expensesWithShares(c.var.db, [expense]))[0]!;
   const people = await peopleByIds(c.var.db, [...shareRows.map((s) => s.userId), expense.createdBy]);
-  const observer = !!expense.groupId && c.var.user.isOwner && !(await isMember(c.var.db, expense.groupId, c.var.user.id));
-  return c.json({ expense: dto, people: observer ? people.map(p => ({ ...p, phone: null })) : people, observer });
+  const history = await c.var.db.select({ name: users.name, at: revisions.at, version: revisions.version, previous: revisions.previous })
+    .from(revisions).innerJoin(users, eq(users.id, revisions.editor)).where(eq(revisions.expenseId, id)).orderBy(desc(revisions.version));
+  return c.json({ expense: dto, people, history: history.map(h => ({ ...h, previous: JSON.parse(h.previous) })) });
 }
 
 /** Mesmo `guid` de novo é reenvio: devolve a despesa que já existe em vez de duplicar. */
@@ -130,9 +135,8 @@ async function existingByGuid(c: Ctx, guid: string): Promise<ExpenseRow | null> 
   return e;
 }
 
-/** Despesas são coletivas. Acertos individuais ficam entre as partes e a administração. */
+/** Despesas são coletivas. Acertos individuais ficam entre as partes. */
 export function visiblePayment(c: Ctx) {
-  if (c.var.user.isOwner) return undefined;
   const mine = c.var.db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, c.var.user.id));
   return or(eq(expenses.isPayment, false), inArray(expenses.id, mine));
 }
@@ -146,10 +150,8 @@ expenseRoutes.get("/", async (c) => {
   const mine = db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, me));
 
   let where;
-  let observer = false;
   if (groupId) {
-    observer = !(await isMember(db, groupId, me));
-    if (observer && !canAdminGroups(c)) fail("not_found", "Grupo não encontrado.");
+    if (!(await isMember(db, groupId, me))) fail("not_found", "Grupo não encontrado.");
     const date = c.req.query("date");
     where = and(eq(expenses.groupId, groupId), date ? eq(expenses.date, date) : undefined);
   } else if (friendId) {
@@ -180,11 +182,12 @@ expenseRoutes.get("/", async (c) => {
     for (const s of e.shares) ids.add(s.userId);
   }
   const body: ExpenseList = { expenses: list, people: await peopleByIds(db, ids), truncated: rows.length === LIST_LIMIT };
-  if (observer) body.people = body.people.map(p => ({ ...p, phone: null }));
   return c.json(body);
 });
 
 expenseRoutes.post("/", async (c) => {
+  const account = c.req.header("X-Zerup-Account");
+  if (account && account !== c.var.user.id) return c.json({error:"unauthorized",message:"A conta mudou."},412);
   const body = await readBody(c, expenseInputSchema);
   const again = await existingByGuid(c, body.guid);
   if (again) return reply(c, again.id);
@@ -240,7 +243,7 @@ expenseRoutes.put("/:id", async (c) => {
   const id = c.req.param("id");
   const { expense, shareRows: before } = await loadVisible(c, id);
   if (expense.deletedAt !== null) fail("gone", "Esta despesa foi excluída. Restaure para poder editar.");
-  if (expense.isPayment) fail("invalid", "Acerto não é editável. Exclua e registre de novo.");
+  if (expense.isPayment) fail("invalid", "Acerto não é editável.");
   const body = await readBody(c, expenseInputSchema);
   if (body.version === undefined) fail("invalid", "Faltou a versão da despesa.");
   if (body.version !== expense.version) {
@@ -295,6 +298,8 @@ expenseRoutes.put("/:id", async (c) => {
         repeatInterval,
         nextRepeatDate,
       ),
+    d1.prepare("INSERT INTO expense_revisions (expense_id,version,at,editor,previous) SELECT ?1,?2,?3,?4,?5 WHERE " + won)
+      .bind(id, next, t, me, JSON.stringify({ description: expense.description, costMinor: expense.costMinor, currency: expense.currencyCode, date: expense.date, shares: before })),
     d1.prepare(`DELETE FROM shares WHERE expense_id = ?1 AND ${won}`).bind(id, next, t, me),
     ...participants.map((userId) =>
       d1
@@ -315,6 +320,7 @@ expenseRoutes.put("/:id", async (c) => {
 async function setDeleted(c: Ctx, deleted: boolean) {
   const id = c.req.param("id") ?? "";
   const { expense, shareRows } = await loadVisible(c, id);
+  if (expense.isPayment && expense.createdBy !== c.var.user.id) fail("forbidden","Só quem registrou o recebimento pode desfazê-lo.");
   const t = now();
   if ((expense.deletedAt !== null) !== deleted) {
     if (expense.groupId) {
@@ -348,20 +354,37 @@ paymentRoutes.use(requireUser);
 paymentRoutes.post("/", async (c) => {
   const body = await readBody(c, paymentInputSchema);
   const again = await existingByGuid(c, body.guid);
-  if (again) return reply(c, again.id);
+  if (again) {
+    if (!again.isPayment) fail("conflict","Identificador de despesa já usado.");
+    const mine = await c.var.db.select().from(shares).where(and(eq(shares.expenseId,again.id),eq(shares.userId,c.var.user.id)));
+    return mine.length ? reply(c,again.id) : c.json({recorded:true});
+  }
   if (body.fromUserId === body.toUserId) fail("invalid", "Quem paga e quem recebe precisam ser pessoas diferentes.");
 
   const groupId = body.groupId ?? null;
   const g = await checkContext(c, groupId, [body.fromUserId, body.toUserId], true);
-  if (!c.var.user.isOwner && ![body.fromUserId, body.toUserId].includes(c.var.user.id)) {
+  const parties = await c.var.db.select().from(users).where(inArray(users.id,[body.fromUserId,body.toUserId]));
+  const manual = parties.some(p => !p.accountId);
+  const actor = c.var.user.id;
+  if (![body.fromUserId, body.toUserId].includes(actor) && !(manual && g?.createdBy === actor)) {
     fail("forbidden", "Você precisa participar do acerto.");
   }
   const db = c.var.db;
-  if (g?.closedAt) {
+  const formerParty = g && (await db.select().from(departures).where(and(eq(departures.groupId,g.id),inArray(departures.userId,[body.fromUserId,body.toUserId])))).length > 0;
+  if (g && (g.closedAt || formerParty)) {
     const debts = groupDebts(await rowsOfGroup(db, g.id), g.simplifyByDefault);
     if (!debts.some(d => d.from === body.fromUserId && d.to === body.toUserId && d.currency === body.currencyCode && d.amount >= body.amountMinor)) {
       fail("conflict", "Este pagamento não corresponde ao saldo em aberto. Confira os acertos.");
     }
+  }
+  const pending = await db.select().from(reports).where(and(eq(reports.payer,body.fromUserId),
+    eq(reports.creditor,body.toUserId),eq(reports.currency,body.currencyCode),eq(reports.status,"pending"),
+    groupId ? eq(reports.groupId,groupId) : isNull(reports.groupId)));
+  if (pending[0]?.guid === body.guid) return c.json({ pending:true,id:pending[0].id },202);
+  if (pending.length) fail("conflict","Já há um pagamento aguardando confirmação. Confira em Grupos.");
+  if (!manual && actor === body.fromUserId) {
+    const id = await reportPayment(c,body);
+    return c.json({ pending:true,id },202);
   }
   const t = Math.max(now(), (g?.closedAt ?? 0) + 1);
   const id = newId();
@@ -387,6 +410,7 @@ paymentRoutes.post("/", async (c) => {
     ...(groupId ? [db.update(groups).set({ updatedAt: t }).where(eq(groups.id, groupId))] : []),
   ]);
   await announce(c, id, "payment_created");
+  if (manual && ![body.fromUserId,body.toUserId].includes(actor)) return c.json({ recorded:true });
   return reply(c, id);
 });
 
@@ -412,6 +436,10 @@ paymentRoutes.post("/settle-all", async (c) => {
 
   const t = now();
   let created = 0;
+  let pending = 0;
+  const [other] = await db.select().from(users).where(eq(users.id,body.friendId));
+  if ((await db.select().from(reports).where(and(eq(reports.status,"pending"),inArray(reports.payer,[me,body.friendId]),inArray(reports.creditor,[me,body.friendId])))).length)
+    fail("conflict","Confira os pagamentos pendentes antes de acertar tudo.");
   for (const p of open) {
     const id = newId();
     // saldo positivo: a outra pessoa me deve, então é ela quem paga
@@ -420,6 +448,11 @@ paymentRoutes.post("/settle-all", async (c) => {
     const amount = Math.abs(p.amountMinor);
     // O saldo tem sinais opostos para os dois usuários. A transferência é a mesma.
     const guid = `acerto-${(await sha256Hex(`${from}:${to}:${p.groupId ?? "-"}:${p.currency}:${amount}:${mark}`)).slice(0, 48)}`;
+    if (from === me && other?.accountId) {
+      await reportPayment(c,{guid,groupId:p.groupId,fromUserId:from,toUserId:to,amountMinor:amount,currencyCode:p.currency,date:body.date});
+      pending++;
+      continue;
+    }
     const already = (await db.select({ id: expenses.id }).from(expenses).where(eq(expenses.guid, guid)).limit(1))[0];
     if (already) continue;
     try {
@@ -442,6 +475,7 @@ paymentRoutes.post("/settle-all", async (c) => {
       }),
       db.insert(shares).values({ expenseId: id, userId: from, paidMinor: amount, owedMinor: 0 }),
       db.insert(shares).values({ expenseId: id, userId: to, paidMinor: 0, owedMinor: amount }),
+      db.update(reports).set({status:"confirmed",resolvedAt:t}).where(and(eq(reports.guid,guid),eq(reports.status,"pending"))),
       ]);
     } catch (err) {
       // perdeu a corrida para o mesmo acerto feito por outra requisição: já está acertado
@@ -451,5 +485,75 @@ paymentRoutes.post("/settle-all", async (c) => {
     await announce(c, id, "payment_created");
     created++;
   }
-  return c.json({ created });
+  return c.json({ created, pending });
+});
+
+async function reportPayment(c: Ctx, body: z.infer<typeof paymentInputSchema>) {
+  const id = newId();
+  const previous = (await c.var.db.select().from(reports).where(eq(reports.guid,body.guid)))[0];
+  if (previous && body.guid.startsWith("acerto-") && previous.payer===body.fromUserId && ["cancelled","disputed"].includes(previous.status)) {
+    body = {...body,guid:newId()};
+  }
+  const inserted = await c.var.db.insert(reports).values({
+    id, guid:body.guid, groupId:body.groupId ?? null, payer:body.fromUserId, creditor:body.toUserId,
+    amount:body.amountMinor, currency:body.currencyCode, date:body.date, notes:body.notes ?? null,
+    status:"pending", createdAt:now(),
+  }).onConflictDoNothing().returning();
+  if (!inserted.length) fail("conflict","Este pagamento já foi informado.");
+  // Se o credor já registrou o mesmo acerto em paralelo, retire o aviso.
+  await c.var.db.update(reports).set({status:"confirmed",resolvedAt:now()}).where(and(eq(reports.id,id),
+    inArray(reports.guid,c.var.db.select({guid:expenses.guid}).from(expenses).where(eq(expenses.isPayment,true)))));
+  return id;
+}
+
+paymentRoutes.get("/reports", async c => {
+  const me = c.var.user.id;
+  const rows = await c.var.db.select().from(reports)
+    .where(and(or(eq(reports.payer,me),eq(reports.creditor,me)),eq(reports.status,"pending")));
+  const people = await peopleByIds(c.var.db, rows.flatMap(row => [row.payer,row.creditor]));
+  const name = (id:string) => people.find(p => p.id===id)?.name;
+  const contexts = rows.length ? await c.var.db.select({id:groups.id,name:groups.name}).from(groups)
+    .where(inArray(groups.id,rows.flatMap(row => row.groupId ? [row.groupId] : []))) : [];
+  return c.json(rows.map(row => ({
+    id:row.id, incoming:me===row.creditor, other:name(me===row.creditor ? row.payer : row.creditor),
+    amount:row.amount, currency:row.currency, date:row.date, group:contexts.find(g=>g.id===row.groupId)?.name,
+  })));
+});
+
+paymentRoutes.post("/reports/:id", async c => {
+  const db = c.var.db;
+  const { status } = await readBody(c,z.object({status:z.enum(["confirmed","disputed","cancelled"])}));
+  const [p] = await db.select().from(reports).where(eq(reports.id,c.req.param("id")));
+  if (!p || c.var.user.id !== (status==="cancelled" ? p.payer : p.creditor))
+    fail("not_found","Pagamento indisponível.");
+  const condition = and(eq(reports.id,p.id),eq(reports.status,"pending"));
+  if (p.status !== "pending") fail("conflict","Este pagamento já foi resolvido.");
+  if (status !== "confirmed") {
+    const result = await db.update(reports).set({status,resolvedAt:now()}).where(condition).returning();
+    if (!result.length) fail("conflict","Este pagamento já foi resolvido.");
+    return c.json({ok:true});
+  }
+  const group = p.groupId ? (await db.select().from(groups).where(eq(groups.id,p.groupId)))[0] : null;
+  if (group?.deletedAt) fail("gone","Grupo excluído.");
+  if (group?.closedAt) {
+    const debts = groupDebts(await rowsOfGroup(db, group.id),group.simplifyByDefault);
+    if (!debts.some(d=>d.from===p.payer && d.to===p.creditor && d.currency===p.currency && d.amount>=p.amount))
+      fail("conflict","O saldo mudou. Confira o pagamento antes de continuar.");
+  }
+  const t = Math.max(now(),(group?.closedAt ?? 0)+1);
+  const id = newId();
+  // O INSERT condicional e as duas partes formam uma transação. Uma corrida
+  // com cancelamento ou segunda confirmação não pode gerar outro lançamento.
+  const d1 = c.env.DB;
+  const result = await d1.batch([
+    d1.prepare(`INSERT INTO expenses (id,guid,group_id,description,cost_minor,currency_code,date,category_id,notes,is_payment,split_type,created_by,created_at,updated_at)
+      SELECT ?,guid,group_id,'Acerto',amount,currency,date,?,notes,1,'payment',creditor,?,?
+      FROM payment_reports WHERE id=? AND status='pending'`).bind(id,PAYMENT_CATEGORY,t,t,p.id),
+    ...[p.payer,p.creditor].map(user => d1.prepare(`INSERT INTO shares (expense_id,user_id,paid_minor,owed_minor)
+      SELECT id,?,?,? FROM expenses WHERE id=?`).bind(user,user===p.payer?p.amount:0,user===p.creditor?p.amount:0,id)),
+    d1.prepare("UPDATE payment_reports SET status='confirmed',resolved_at=? WHERE id=? AND status='pending'").bind(t,p.id),
+  ]);
+  if (!result[0]?.meta.changes) fail("conflict","Este pagamento já foi resolvido.");
+  await announce(c,id,"payment_created");
+  return reply(c,id);
 });

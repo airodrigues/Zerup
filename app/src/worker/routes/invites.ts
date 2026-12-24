@@ -1,12 +1,12 @@
 import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
-import { maskPhone } from "../../shared/phone";
+import { maskPhone, normalizePhone } from "../../shared/phone";
 import { acceptInviteSchema, type InviteInfo } from "../../shared/schemas";
 import { hashPassword, itersFromEnv } from "../auth/password";
 import { createSession, readSession } from "../auth/session";
-import { groups, groupMembers, invites, passkeys, sessions, users } from "../db/schema";
+import { accessRequests, groups, groupMembers, invites, users } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
-import { now, sha256Hex } from "../lib/ids";
+import { newId, now, sha256Hex } from "../lib/ids";
 import { toMe } from "../lib/people";
 
 /** Rotas públicas: quem abre o link ainda não tem sessão. */
@@ -20,7 +20,7 @@ async function loadInvite(c: Ctx, token: string) {
     .where(eq(invites.tokenHash, await sha256Hex(token)))
     .limit(1);
   const row = rows[0];
-  if (!row || row.user.isOwner) fail("not_found", "Este link não existe.");
+  if (!row || row.invite.kind !== "invite") fail("not_found", "Este link não existe.");
   if (row.invite.usedAt !== null) fail("gone", "Este link já foi usado. Peça um novo a quem te convidou.");
   if (row.invite.expiresAt <= now()) fail("gone", "Este link venceu. Peça um novo a quem te convidou.");
   if (row.invite.kind === "invite" && row.user.registrationStatus === "confirmed") {
@@ -52,11 +52,42 @@ inviteRoutes.get("/:token", async (c) => {
 inviteRoutes.post("/:token/accept", async (c) => {
   const token = c.req.param("token");
   const { invite, user } = await loadInvite(c, token);
-  if (invite.groupId && await readSession(c)) {
-    fail("conflict", "Já existe uma conta aberta. Abra o convite no aparelho da pessoa convidada ou saia da conta atual.");
-  }
+  const session = await readSession(c);
   const body = await readBody(c, acceptInviteSchema);
-  // Sem senha, o link sozinho abre a conta: quem cadastrou a pessoa já informou nome e celular.
+  const db = c.var.db;
+  if (invite.groupId) {
+    const groupId = invite.groupId;
+    const t = now();
+    const [pending] = await db.select().from(accessRequests).where(eq(accessRequests.inviteId,invite.id));
+    if (pending && pending.requester !== session?.user.id) fail("conflict","Este convite já aguarda aprovação.");
+    let account = session?.user;
+    if (account && (await db.select().from(groupMembers).where(and(eq(groupMembers.groupId, groupId),eq(groupMembers.userId, account.id)))).length)
+      fail("conflict", "Você já faz parte deste grupo.");
+    if (!account) {
+      const phone = normalizePhone(body.phone ?? "");
+      if (!phone || !body.password || !body.name) fail("invalid","Informe nome, celular e senha ou entre na sua conta.");
+      const pw = await hashPassword(body.password, itersFromEnv(c.env));
+      const id = newId();
+      const [taken] = await db.select().from(users).where(eq(users.phone, phone));
+      if (taken && taken.id !== user.id) fail("conflict","Entre com sua conta e abra o convite novamente.");
+      const [,created] = await db.batch([
+        db.update(users).set({phone:null}).where(and(eq(users.id,user.id),eq(users.phone,phone),isNull(users.accountId))),
+        db.insert(users).values({id,accountId:id,phone,name:body.name,registrationStatus:"confirmed",
+          passwordHash:pw.hash,passwordSalt:pw.salt,passwordIters:pw.iters,createdAt:t,updatedAt:t}).returning(),
+      ]);
+      account = created[0]!;
+      await createSession(c, id);
+    }
+    await db.insert(accessRequests).values({id:newId(),groupId,requester:account.id,participant:user.id,
+      inviteId:invite.id,expiresAt:invite.expiresAt}).onConflictDoUpdate({
+        target:[accessRequests.groupId,accessRequests.requester],
+        set:{participant:user.id,inviteId:invite.id,expiresAt:invite.expiresAt,code:null},
+      });
+    return c.json({ user: toMe(account), groupId, pending:true },202);
+  }
+  if (session) fail("conflict","Saia da conta atual antes de aceitar.");
+  if ((await db.select().from(groupMembers).where(eq(groupMembers.userId,user.id)).limit(1)).length)
+    fail("conflict","Peça um convite individual pelo grupo.");
   const pw = body.password ? await hashPassword(body.password, itersFromEnv(c.env)) : null;
   const t = now();
 
@@ -73,6 +104,7 @@ inviteRoutes.post("/:token/accept", async (c) => {
       .update(users)
       .set({
         ...(pw ? { passwordHash: pw.hash, passwordSalt: pw.salt, passwordIters: pw.iters } : {}),
+        accountId: user.id,
         registrationStatus: "confirmed",
         failedLogins: 0,
         lockedUntil: null,
@@ -81,11 +113,6 @@ inviteRoutes.post("/:token/accept", async (c) => {
       })
       .where(and(eq(users.id, user.id), invite.kind === "invite" ? ne(users.registrationStatus, "confirmed") : undefined))
       .returning({ id: users.id }),
-    // senha nova derruba qualquer sessão antiga; entrar só pelo link não mexe nas outras
-    ...(pw && invite.kind === "reset" ? [
-      c.var.db.delete(sessions).where(eq(sessions.userId, user.id)),
-      c.var.db.delete(passkeys).where(eq(passkeys.userId, user.id)),
-    ] : []),
   ]);
   if (!activated.length) fail("gone", "Esta conta já foi ativada.");
   await createSession(c, user.id);

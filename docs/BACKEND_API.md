@@ -7,7 +7,7 @@
 
 ## Rotas principais (`/api/*`)
 - `GET /health` — status do Worker e conectividade D1.
-- `/setup`, `/auth`, `/passkeys`, `/me`, `/admin` — setup inicial, login/logout, Passkeys (WebAuthn), perfil/senha e limpeza de base de testes (`POST /admin/reset-test-data`, restrito a `isOwner`).
+- `/setup`, `/auth`, `/passkeys`, `/me` — instalação local, sessão, chaves de acesso e perfil.
 - `/avatars` — `GET /`, `GET /:id/:key` (R2), `PUT /` (sprite key ou JPEG 512×512).
 - `/people`, `/invites`, `/balances`, `/friends` — amigos, convites pessoais, saldos consolidados e lembretes.
 - `/groups` — CRUD, membros, notas, link de convite, `GET /:id/totals` (inclui `byDayPerson`) e `GET /:id/export.csv`.
@@ -15,8 +15,17 @@
 - `/live`, `/push`, `/activity` — divisão ao vivo (Durable Object), assinaturas Web Push (`urgency: "high"`, notificações em despesas, acertos, comentários, grupos, fechamento para devedores e credores, lembretes e recorrência de grupo) e feed de novidades.
 
 ## Banco D1 (`src/worker/db/schema.ts`)
-- Tabelas: `users`, `sessions`, `passkeys`, `passkey_challenges`, `invites`, `friendships`, `groups`, `group_members`, `expenses`, `shares`, `comments`, `activity`, `push_subscriptions`.
+- Tabelas: `users`, `sessions`, `passkeys`, `passkey_challenges`, `invites`, `friendships`, `groups`, `group_members`, `expenses`, `shares`, `comments`, `activity`, `push_subscriptions`, `access_requests`, `departures`, `payment_reports` e `expense_revisions`.
 
 ## Segurança e Sessão
 - Sessões por cookie (token com SHA-256 salvo em `sessions`), senhas com PBKDF2 (`PBKDF2_ITERS=100000`), WebAuthn validado contra `PASSKEY_ORIGIN`.
-- A rota de recuperação administrativa por código ainda existe, sem emissor remoto. Revisar na fase 2.
+- A sessão exige conta ativa com account_id. Removidos is_owner, modo observador, limpeza de dados e recuperação de terceiros. O telefone fica fora do perfil compartilhado.
+- POST /groups/:id/requests/:requestId decide a entrada ou vinculação. POST /groups/:id/transfer transfere a gestão. Os dois verificam o responsável no servidor.
+- GET /payments/reports mostra avisos pendentes das partes. POST /payments/reports/:id recebe confirmed, cancelled ou disputed. Confirmação grava as duas partes e o lançamento no mesmo lote.
+- PUT /expenses/:id guarda a revisão com a alteração. POST /expenses rejeita a fila de outra conta com HTTP 412 quando o cabeçalho X-Zerup-Account diverge da sessão.
+
+## Acesso, privacidade e operação · migração 0011
+- POST /access/code e /access/confirm separam cadastro, recuperação e vínculo. O código expira em dez minutos, admite cinco tentativas e o novo substitui o anterior. Somente o resumo do código é persistido. A recuperação revoga sessões e push. POST /auth/login aceita e-mail ou celular no campo histórico phone. O e-mail só é retornado ao titular.
+- GET /google e /google/callback usam código de autorização, estado em cookie, PKCE e perfil confirmado via UserInfo. O vínculo primário usa sub. Não há fusão automática por endereço.
+- POST /guest/link exige o criador da mesa. POST /guest/bill recebe o segredo do fragmento no corpo e aceita apenas a seleção da própria pessoa. A resposta omite identificadores dos demais participantes e do grupo.
+- GET /privacy/export gera JSON do titular. POST /privacy/erase exige senha e confirmação. GET /ops retorna contagens e cotas agregadas. O cron também descarta códigos, links e contadores expirados.
