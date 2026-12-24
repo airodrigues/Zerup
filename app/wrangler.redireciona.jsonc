@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Encaminha o .com para o .app. Publicado junto com a produção.
+  "name": "zerup-redireciona",
+  "main": "src/redirect/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "zerup.plumabyte.com", "custom_domain": true }]
+}

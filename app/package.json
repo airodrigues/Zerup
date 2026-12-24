@@ -12,8 +12,10 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply zerup-db --local",
     "push:keys": "node scripts/vapid.mjs",
-    "segredos:homologacao": "node scripts/homologacao.mjs segredos",
-    "deploy:homologacao": "node scripts/homologacao.mjs publicar",
+    "segredos:homologacao": "node scripts/ambiente.mjs segredos homologacao",
+    "deploy:homologacao": "node scripts/ambiente.mjs publicar homologacao",
+    "segredos:producao": "node scripts/ambiente.mjs segredos producao",
+    "deploy:producao": "node scripts/ambiente.mjs publicar producao",
     "setup:local": "node scripts/setup-local.mjs"
   },
   "dependencies": {
