@@ -59,7 +59,12 @@ Ambiente `homologacao` em `wrangler.jsonc`, com app, banco e armazenamento próp
 3. `npm run deploy:homologacao` recompila, recusa pacote com códigos simulados, aplica as migrações e publica.
 4. Uma vez, depois da primeira publicação: `npm run segredos:homologacao`. Os valores ficam em `app/.dev.vars.homologacao`, fora do Git. O arquivo contém o `OPS_TOKEN` do painel. O `SETUP_TOKEN` só é pedido em ambientes sem envio de e-mail e no modo de teste local.
 
-Os passos 1, 2 e 4 já foram feitos em 24/12/2026. Para atualizar o ambiente, basta o passo 3.
+Os passos 1, 2 e 4 já foram feitos em 24/12/2026. Para atualizar o ambiente daqui, basta o passo 3.
+
+### Publicação pelo GitHub
+Workers Builds liga o repositório ao app `zerup-homologacao` desde 24/12/2026. Tudo o que entra na `main` é publicado na homologação, sem esperar o fluxo `Verificar`. Por isso, só juntar pull request com a verificação verde.
+
+Configuração em Settings → Builds: branch `main`, build command vazio, deploy command `npm run deploy:homologacao`, path `/app`, Preview builds desligado, variável de build `NODE_VERSION=26` e token próprio, com D1 em Edit. Os segredos do app continuam na Cloudflare e não passam pelo GitHub.
 
 `node scripts/homologacao.mjs simular` confere a publicação sem enviar nada. O cabeçalho `X-Robots-Tag: noindex` precisa sair de `public/_headers` no lançamento.
 
