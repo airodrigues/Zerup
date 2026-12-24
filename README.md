@@ -1,4 +1,4 @@
-# Zerup by PlumaByte
+# ![Zerup by PlumaByte](./.github/capa.jpg)
 
 No fim de um jantar, uma pessoa paga a conta inteira. Duas dividiram uma entrada e cada uma pediu um prato diferente. O Zerup permite organizar os itens em uma comanda compartilhada e acompanhar quanto cada pessoa deve.
 
