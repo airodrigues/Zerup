@@ -1,8 +1,10 @@
-import { ArrowLeft } from "lucide-react";
+import { tr } from "../../shared/locale";
+import { locale } from "../../shared/locale";
+import { ArrowLeft, CalendarDays, Check } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../../shared/categories";
-import { CURRENCIES, formatMoney, formatMoneyInput, parseMoney } from "../../shared/money";
+import { changeUnit, CURRENCIES, formatMoney, formatMoneyInput, parseMoney } from "../../shared/money";
 import { REPEAT_INTERVALS, type RepeatInterval } from "../../shared/recurrence";
 import { newGuid } from "../../shared/guid";
 import type { ExpenseDto, ExpenseInput, GroupSummary, Me, Person } from "../../shared/schemas";
@@ -36,7 +38,7 @@ export function ExpenseFormPage({ me }: { me: Me }) {
       // versão nova (depois de um conflito) remonta o formulário com os dados recarregados
       key={expense ? `${expense.id}-${expense.version}` : "nova"}
       me={me}
-      groups={[...groups.data!.groups, ...(groups.data!.observing ?? []).filter(g => !g.deletedAt)]}
+      groups={groups.data!.groups}
       friends={people.data!}
       extraPeople={id ? existing.data!.people : []}
       expense={expense}
@@ -53,7 +55,8 @@ function lerCentesimos(texto: string): number | null {
   return Math.round(Number(s) * 100);
 }
 
-const centesimosParaTexto = (n: number) => (n / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const currencyNames=new Intl.DisplayNames([locale],{type:"currency"});
+const centesimosParaTexto = (n: number) => (n / 100).toLocaleString(locale, { maximumFractionDigits: 2 });
 
 function MiniMoney({ moeda, inicial, aoMudar, rotulo }: { moeda: string; inicial: number | null; aoMudar: (v: number | null) => void; rotulo: string }) {
   const [texto, setTexto] = useState(inicial ? formatMoneyInput(inicial, moeda) : "");
@@ -169,6 +172,16 @@ function ExpenseForm({
         ? Object.fromEntries(expense.shares.map((s) => [s.userId, s.owedMinor]))
         : {},
   );
+  function changeCurrency(next:string) {
+    const convert=(v:number|null)=>v==null?null:changeUnit(v,currency,next);
+    const values=[cost,...Object.values(exact),...Object.values(paidInputs),...Object.values(ajuste)];
+    if(values.some(v=>v!=null && convert(v)===null)){
+      avisar(tr("Ajuste os valores à precisão da nova moeda antes de trocar.","Adjust amounts to the new currency precision first."),{erro:true});
+      return;
+    }
+    const map=(r:Record<string,number|null>)=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,convert(v)]));
+    setCost(convert(cost)); setExact(map(exact)); setAjuste(map(ajuste)); setPaidInputs(map(paidInputs)); setCurrency(next);
+  }
   const [percent, setPercent] = useState<Record<string, string>>(() =>
     inicial?.type === "percent" ? Object.fromEntries(Object.entries(inicial.percents).map(([k, v]) => [k, centesimosParaTexto(v)])) : {},
   );
@@ -333,7 +346,7 @@ function ExpenseForm({
             .then(() => atualizar())
             .catch(() => undefined);
         }
-        if (groupId && guardarPadrao && group.data) {
+        if (groupId && guardarPadrao && group.data?.canClose) {
           groupAction.mutate({ tipo: "editar", body: { defaultSplit: split, version: group.data.version } });
         }
         if (expense) navigate(`/despesas/${res.expense.id}`, { replace: true });
@@ -346,10 +359,10 @@ function ExpenseForm({
         if (err instanceof ApiError && err.status === 409) avisar(t.despesa.conflito, { erro: true });
         // despesa nova sem rede não se perde: fica na fila do aparelho e sobe sozinha depois
         if (!expense && err instanceof ApiError && err.code === "network") {
-          void guardarParaDepois(body).then(() => {
+          void guardarParaDepois(me.id,body).then(() => {
             avisar(t.offline.naFila);
             voltar();
-          });
+          }).catch(() => avisar(tr("Não foi possível salvar neste aparelho. Mantenha a tela aberta.", "Unable to save on this device. Keep this screen open."), {erro:true}));
         }
       },
     });
@@ -360,7 +373,7 @@ function ExpenseForm({
 
   return (
     <>
-      <div className="topo-interno">
+      <div className="topo-interno topo-despesa">
         <IconButton rotulo={t.amigo.voltar} onClick={voltar}>
           <ArrowLeft aria-hidden="true" />
         </IconButton>
@@ -369,7 +382,7 @@ function ExpenseForm({
         </h1>
       </div>
 
-      <form className="formulario" onSubmit={enviar} noValidate>
+      <form className="formulario lancamento" onSubmit={enviar} noValidate>
         {save.isError && !(save.error instanceof ApiError && (save.error.status === 409 || (!expense && save.error.code === "network"))) && (
           <p className="aviso" role="alert">{mensagemDe(save.error)}</p>
         )}
@@ -400,18 +413,20 @@ function ExpenseForm({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={120}
-            autoFocus={!editando}
           />
-          <MoneyField key={`${currency}-${leituras}`} rotulo={t.despesa.valor} moeda={currency} valorMinor={cost} aoMudar={setCost} grande />
+          <MoneyField key={`${currency}-${leituras}`} rotulo={tr("Valor da despesa", "Expense amount")} moeda={currency} valorMinor={cost} aoMudar={setCost} grande />
           <div className="formulario__duplo">
-            <SelectField rotulo={t.despesa.moeda} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+            <SelectField rotulo={t.despesa.moeda} value={currency} onChange={(e) => changeCurrency(e.target.value)}>
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.name} ({c.code})
+                  {c.code===currency ? c.code+" · "+c.symbol : c.code+" · "+currencyNames.of(c.code)}
                 </option>
               ))}
             </SelectField>
-            <Field rotulo={t.despesa.data} type="date" value={date} max="2100-12-31" onChange={(e) => setDate(e.target.value)} />
+            <div className="data-despesa">
+              <Field rotulo={t.despesa.data} type="date" value={date} max="2100-12-31" onChange={(e) => setDate(e.target.value)} />
+              <span aria-hidden="true">{(locale==="en-US" && date ? date.slice(5).replace("-","/")+"/"+date.slice(0,4) : date.split("-").reverse().join("/")) || "dd/mm/aaaa"}<CalendarDays size={16}/></span>
+            </div>
           </div>
           <SelectField rotulo={t.despesa.categoria} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
             {[...porGrupo].map(([grupo, lista]) => (
@@ -469,9 +484,9 @@ function ExpenseForm({
         ) : (
           pessoasSuficientes && (
             <>
-              <div className="secao">
+              <div className="secao pagadores">
                 <SelectField rotulo={t.despesa.quemPagou} value={ids.includes(payer) || payer === "multi" ? payer : ""} onChange={(e) => setPayer(e.target.value)}>
-                  {!ids.includes(payer) && payer !== "multi" && <option value="">Escolha quem pagou</option>}
+                  {!ids.includes(payer) && payer !== "multi" && <option value="">{tr("Escolha quem pagou", "Choose who paid")}</option>}
                   {participantes.map((p) => (
                     <option key={p.id} value={p.id}>
                       {nome(p)}
@@ -519,6 +534,7 @@ function ExpenseForm({
                         <input
                           type="checkbox"
                           className="divisao__marcar"
+                          id={"rateio-"+p.id}
                           aria-label={p.name}
                           checked={!fora.has(p.id)}
                           onChange={(e) =>
@@ -532,7 +548,7 @@ function ExpenseForm({
                         />
                       )}
                       <Avatar nome={p.name} id={p.id} tamanho="pequeno" />
-                      <span className="divisao__nome">{nome(p)}</span>
+                      <label className="divisao__nome" htmlFor={splitType === "equal" ? "rateio-"+p.id : undefined}>{nome(p)}</label>
                       {splitType !== "exact" && (
                         <span className="divisao__parte">{owed[p.id] ? formatMoney(owed[p.id]!, currency) : "–"}</span>
                       )}
@@ -581,7 +597,7 @@ function ExpenseForm({
                     {avisoDivisao.texto}
                   </p>
                 )}
-                {groupId && splitType !== "exact" && (
+                {group.data?.canClose && splitType !== "exact" && (
                   <label className="interruptor">
                     <input type="checkbox" checked={guardarPadrao} onChange={(e) => setGuardarPadrao(e.target.checked)} />
                     <span>{t.padrao.usar}</span>
@@ -592,6 +608,8 @@ function ExpenseForm({
           )
         )}
 
+        <details className="extras-despesa" open={!!expense?.notes || (expense != null && expense.repeatInterval !== "never")}>
+          <summary>{tr("Repetição e notas", "Repeat and notes")}</summary>
         <SelectField rotulo={t.repetir.rotulo} value={repetir} onChange={(e) => setRepetir(e.target.value as RepeatInterval)}>
           {REPEAT_INTERVALS.map((r) => (
             <option key={r} value={r}>
@@ -614,8 +632,9 @@ function ExpenseForm({
           />
         </div>
 
+        </details>
         <div className="barra-salvar">
-          <Button type="submit" largo ocupado={save.isPending} disabled={!pronto}>
+          <Button type="submit" icone={<Check />} largo ocupado={save.isPending} disabled={!pronto}>
             {t.despesa.salvar}
           </Button>
         </div>

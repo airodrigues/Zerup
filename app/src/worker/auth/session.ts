@@ -37,7 +37,7 @@ export async function readSession(c: Ctx): Promise<{ user: UserRow; sessionId: s
     .where(and(eq(sessions.id, sessionId), gt(sessions.expiresAt, now())))
     .limit(1);
   const row = rows[0];
-  return row ? { user: row.user, sessionId } : null;
+  return row?.user.accountId ? { user: row.user, sessionId } : null;
 }
 
 export async function destroySession(c: Ctx, sessionId: string): Promise<void> {

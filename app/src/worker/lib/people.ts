@@ -6,11 +6,11 @@ import { newId, now } from "./ids";
 
 /** O que os outros podem ver de uma pessoa. Nunca inclui nada de senha. */
 export function toPerson(u: UserRow): Person {
-  return { id: u.id, name: u.name, phone: u.phone, registrationStatus: u.registrationStatus };
+  return { id: u.id, name: u.name, phone: null, registrationStatus: u.registrationStatus };
 }
 
 export function toMe(u: UserRow): Me {
-  return { ...toPerson(u), isOwner: u.isOwner, hasPassword: !!u.passwordHash, defaultCurrency: u.defaultCurrency };
+  return { ...toPerson(u), ...(u.email ? { email: u.email } : {}), phone: u.phone, hasPassword: !!u.passwordHash, defaultCurrency: u.defaultCurrency };
 }
 
 /** A amizade é guardada uma vez só, com o par em ordem. */

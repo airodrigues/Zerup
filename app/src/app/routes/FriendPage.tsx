@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { ArrowLeft, BellRing, Copy, Download, HandCoins, MessageCircle, Plus, Radio, ReceiptText, UserMinus, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -70,7 +71,7 @@ export function FriendPage({ me }: { me: Me }) {
   const aReceber = balances.filter((m) => m.amountMinor > 0);
 
   function convidar() {
-    invite.mutate({ id: person.id, recovery: person.registrationStatus === "confirmed" }, {
+    invite.mutate({ id: person.id }, {
       onSuccess: setConvite,
       onError: (err) => avisar(mensagemDe(err), { erro: true }),
     });
@@ -93,11 +94,11 @@ export function FriendPage({ me }: { me: Me }) {
             onClick={() => listAction.mutate({ type: "restore" }, {
               onSuccess: () => avisar("Amigo adicionado de volta."),
               onError: (error) => avisar(mensagemDe(error), { erro: true }),
-            })}>Adicionar de volta</Button>
+            })}>{tr("Adicionar de volta", "Add back")}</Button>
         ) : (
           <Button variante="quieto" style={{ color: "var(--pagar)" }} icone={<UserMinus />}
             onClick={() => { setSelectedGroups([]); listAction.reset(); setRemoving(true); }}>
-            Remover amigo
+            {tr("Remover amigo", "Remove friend")}
           </Button>
         )}
       </div>
@@ -113,7 +114,7 @@ export function FriendPage({ me }: { me: Me }) {
         </div>
       </div>
 
-      <Sheet aberta={removing} aoFechar={() => setRemoving(false)} titulo="Remover amigo?">
+      <Sheet aberta={removing} aoFechar={() => setRemoving(false)} titulo={tr("Remover amigo?", "Remove friend?")}>
         <div className="pilha pilha--folgada">
           <div className="remocao-pessoa">
             <Avatar nome={person.name} id={person.id} />
@@ -123,21 +124,21 @@ export function FriendPage({ me }: { me: Me }) {
           </div>
           {saldosAbertos > 0 ? (
             <>
-              <p>Vocês ainda têm acertos pendentes. Confira cada saldo antes de remover essa pessoa.</p>
+              <p>{tr("Vocês ainda têm acertos pendentes. Confira cada saldo antes de remover essa pessoa.", "Settle outstanding balances before removing this person.")}</p>
               {contexts.map((ctx) => (
                 <div key={ctx.groupId ?? "fora"}>
                   <strong>{ctx.groupName ?? t.saldo.foraDeGrupo}</strong>
                   <Saldos valores={ctx.balances} texto={textoSaldo} />
                 </div>
               ))}
-              <Button largo onClick={() => setRemoving(false)}>Voltar</Button>
+              <Button largo onClick={() => setRemoving(false)}>{tr("Voltar", "Back")}</Button>
             </>
           ) : (
             <>
-              <p>Essa pessoa sairá da sua lista de amigos. Os links de acesso que você enviou e que ainda não foram usados serão cancelados.</p>
+              <p>{tr("Essa pessoa sairá da sua lista de amigos. Os links de acesso que você enviou e que ainda não foram usados serão cancelados.", "This removes the person from your list and revokes any unused invitations you sent them.")}</p>
               {removableGroups.length > 0 && (
                 <fieldset className="remocao-grupos">
-                  <legend>Remover também destes grupos?</legend>
+                  <legend>{tr("Remover também destes grupos?", "Also remove from these groups?")}</legend>
                   {removableGroups.map((g) => (
                     <label key={g.id}>
                       <input type="checkbox" checked={selectedGroups.includes(g.id)}
@@ -148,7 +149,7 @@ export function FriendPage({ me }: { me: Me }) {
                   ))}
                 </fieldset>
               )}
-              <p className="texto-2 pequeno">A conta, as despesas e o histórico de acertos serão mantidos.</p>
+              <p className="texto-2 pequeno">{tr("A conta, as despesas e o histórico de acertos serão mantidos.", "Their account, expenses and payment history will be preserved.")}</p>
               {listAction.isError && <p className="aviso" role="alert">{mensagemDe(listAction.error)}</p>}
               <div className="pilha">
                 <Button largo variante="perigo" ocupado={listAction.isPending} onClick={() =>
@@ -156,8 +157,8 @@ export function FriendPage({ me }: { me: Me }) {
                     avisar(`${primeiroNome(person.name)} saiu da sua lista de amigos.`);
                     navigate("/amigos", { replace: true });
                   } })
-                }>{selectedGroups.length ? "Confirmar remoção" : "Remover da minha lista"}</Button>
-                <Button largo variante="quieto" disabled={listAction.isPending} onClick={() => setRemoving(false)}>Cancelar</Button>
+                }>{selectedGroups.length ? tr("Confirmar remoção", "Confirm removal") : "Remover da minha lista"}</Button>
+                <Button largo variante="quieto" disabled={listAction.isPending} onClick={() => setRemoving(false)}>{tr("Cancelar", "Cancel")}</Button>
               </div>
             </>
           )}
@@ -187,7 +188,7 @@ export function FriendPage({ me }: { me: Me }) {
             onClick={() =>
               settleAll.mutate(
                 { friendId: person.id, date: hojeISO() },
-                { onSuccess: (res) => avisar(t.tudo.feito(res.created)), onError: (err) => avisar(mensagemDe(err), { erro: true }) },
+                { onSuccess: (res) => avisar(res.pending ? tr("Pagamentos enviados para confirmação.", "Payments submitted for confirmation.") : t.tudo.feito(res.created)), onError: (err) => avisar(mensagemDe(err), { erro: true }) },
               )
             }
           >
@@ -214,14 +215,9 @@ export function FriendPage({ me }: { me: Me }) {
             {t.whatsapp.lembrar}
           </a>
         )}
-        {person.phone && person.registrationStatus !== "confirmed" && (
+        {person.registrationStatus !== "confirmed" && (
           <Button variante="whatsapp" icone={<MessageCircle />} onClick={convidar} ocupado={invite.isPending}>
             {person.registrationStatus === "invited" ? t.amigos.reenviar : t.amigos.convidar}
-          </Button>
-        )}
-        {person.phone && person.registrationStatus === "confirmed" && (
-          <Button variante="quieto" onClick={convidar} ocupado={invite.isPending}>
-            {t.amigos.novaSenha}
           </Button>
         )}
       </div>}

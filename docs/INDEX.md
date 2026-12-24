@@ -11,3 +11,5 @@ Leia este índice no início da sessão e abra somente os módulos relevantes pa
 - [DEPLOY_E_OPERACAO.md](DEPLOY_E_OPERACAO.md) — comandos locais, testes, migrações, produção e segredos.
 
 - [Briefing inicial](../PROMPT_ZERUP.md) — visão do produto e requisitos para as próximas fases.
+
+- [TESTE_FASES_4_A_7.md](TESTE_FASES_4_A_7.md) — roteiro conjunto da prévia para Alexandre.

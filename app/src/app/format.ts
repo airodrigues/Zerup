@@ -1,3 +1,4 @@
+import { locale } from "../shared/locale";
 import { formatMoney } from "../shared/money";
 import type { Money } from "../shared/schemas";
 import { t } from "./strings";
@@ -10,9 +11,9 @@ export function hojeISO(): string {
   return `${d.getFullYear()}-${mm}-${dd}`;
 }
 
-const diaMes = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
-const diaMesAno = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const dataHora = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const diaMes = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+const diaMesAno = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const dataHora = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 const parse = (iso: string) => new Date(`${iso}T00:00:00Z`);
 

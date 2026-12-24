@@ -1,3 +1,4 @@
+import { locale } from "../shared/locale";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/ui.css";
@@ -5,6 +6,7 @@ import "./styles/shell.css";
 import "./styles/pages.css";
 import "./styles/pulso.css";
 import "./styles/comanda.css";
+import "./styles/zerup.css";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
@@ -34,6 +36,7 @@ const queryClient = new QueryClient({
   },
 });
 
+document.documentElement.lang = locale;
 aplicarLayout(lerLayout());
 aplicarTema(lerTema());
 registrarErrosGlobais();

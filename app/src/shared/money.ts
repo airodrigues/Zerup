@@ -1,3 +1,4 @@
+import { en, locale } from "./locale";
 /**
  * Dinheiro é sempre um inteiro na menor unidade da moeda (centavos, no real).
  * Nenhuma conta de valor usa ponto flutuante.
@@ -20,7 +21,11 @@ export const CURRENCIES: Currency[] = [
   { code: "CHF", name: "Franco suíço", symbol: "CHF", decimals: 2 },
   { code: "CAD", name: "Dólar canadense", symbol: "CA$", decimals: 2 },
   { code: "AUD", name: "Dólar australiano", symbol: "AU$", decimals: 2 },
-  { code: "JPY", name: "Iene", symbol: "JP¥", decimals: 0 },
+  { code:"KWD", name:"Dinar kuwaitiano", symbol:"KWD", decimals:3 },
+  { code:"BHD", name:"Dinar bareinita", symbol:"BHD", decimals:3 },
+  { code:"INR", name:"Rupia indiana", symbol:"₹", decimals:2 },
+  { code:"NZD", name:"Dólar neozelandês", symbol:"NZ$", decimals:2 },
+  { code:"JPY", name: "Iene", symbol: "JP¥", decimals: 0 },
   { code: "CNY", name: "Yuan", symbol: "CN¥", decimals: 2 },
 ];
 
@@ -62,7 +67,7 @@ export function parseMoney(input: string, code: string): number | null {
   } else if (lastDot !== -1) {
     // só ponto: "12.50" é decimal; "1.000" e "1.000.000" são milhar (padrão brasileiro)
     const groups = s.split(".");
-    const allThousands = groups.length > 1 && groups.slice(1).every((g) => g.length === 3) && groups[0]!.length <= 3;
+    const allThousands = !(decimals === 3 && groups.length === 2) && groups.length > 1 && groups.slice(1).every((g) => g.length === 3) && groups[0]!.length <= 3;
     if (!allThousands) {
       if (groups.length !== 2) return null;
       intPart = groups[0]!;
@@ -89,7 +94,7 @@ export function formatMoney(minor: number, code: string): string {
   const decimals = cur?.decimals ?? 2;
   let f = formatters.get(code);
   if (!f) {
-    f = new Intl.NumberFormat("pt-BR", {
+    f = new Intl.NumberFormat(locale, {
       style: "currency",
       currency: code,
       minimumFractionDigits: decimals,
@@ -107,7 +112,7 @@ export function formatMoneyInput(minor: number, code: string): string {
   const int = Math.floor(abs / 10 ** decimals).toString();
   if (decimals === 0) return int;
   const frac = (abs % 10 ** decimals).toString().padStart(decimals, "0");
-  return `${int},${frac}`;
+  return int+(en?".":",")+frac;
 }
 
 /**
@@ -142,4 +147,12 @@ export function allocate(total: number, weights: number[]): number[] {
     left -= 1;
   }
   return base.map((v) => (v === 0 ? 0 : v * sign));
+}
+
+/** Mantém a quantia digitada ao mudar a unidade decimal, sem aplicar câmbio nem arredondar. */
+export function changeUnit(value:number,from:string,to:string):number|null {
+  const a=currencyOf(from), b=currencyOf(to);
+  if(!a || !b) return null;
+  const result=value * 10**b.decimals / 10**a.decimals;
+  return Number.isSafeInteger(result) && Math.abs(result)<=MAX_MINOR ? result : null;
 }

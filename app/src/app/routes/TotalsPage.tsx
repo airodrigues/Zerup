@@ -1,3 +1,5 @@
+import { tr } from "../../shared/locale";
+import { locale } from "../../shared/locale";
 import { ArrowLeft, ChartColumn, Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -15,7 +17,7 @@ import { IconButton } from "../ui/Button";
 import { ThemeToggle } from "../ui/ThemeToggle";
 import { corPessoa } from "./GroupComanda";
 
-const nomeDoMes = new Intl.DateTimeFormat("pt-BR", { month: "short", year: "2-digit", timeZone: "UTC" });
+const nomeDoMes = new Intl.DateTimeFormat(locale, { month: "short", year: "2-digit", timeZone: "UTC" });
 const mes = (ym: string) => nomeDoMes.format(new Date(`${ym}-01T00:00:00Z`)).replace(".", "");
 
 function formatCompactMoney(minor: number, currency: string) {
@@ -134,14 +136,14 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
     const nameMap = new Map<string, string>();
     for (const m of group.members) {
       paidMap.set(m.id, 0);
-      nameMap.set(m.id, m.id === me.id ? "Você" : primeiroNome(m.name));
+      nameMap.set(m.id, m.id === me.id ? tr("Você", "You") : primeiroNome(m.name));
     }
     for (const p of cur.byPerson) {
       paidMap.set(p.userId, p.paidMinor);
-      if (!nameMap.has(p.userId)) nameMap.set(p.userId, p.userId === me.id ? "Você" : primeiroNome(p.name));
+      if (!nameMap.has(p.userId)) nameMap.set(p.userId, p.userId === me.id ? tr("Você", "You") : primeiroNome(p.name));
     }
     return [...paidMap.entries()]
-      .map(([userId, paidMinor]) => ({ userId, name: nameMap.get(userId) ?? "Participante", paidMinor }))
+      .map(([userId, paidMinor]) => ({ userId, name: nameMap.get(userId) ?? tr("Participante", "Participant"), paidMinor }))
       .sort((a, b) => b.paidMinor - a.paidMinor || (a.userId === me.id ? -1 : b.userId === me.id ? 1 : a.name.localeCompare(b.name)));
   }, [cur, group.members, me.id]);
 
@@ -165,14 +167,14 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
     const grouped = new Map<string, number>();
     for (const c of cur.byCategory) {
       const cat = categoryOf(c.categoryId);
-      const label = c.categoryId === "hospedagem" ? "Hospedagem" : cat.group === "Comida e bebida" ? "Comida" : cat.group;
+      const label = c.categoryId === "hospedagem" ? tr("Hospedagem", "Accommodation") : cat.group === tr("Comida e bebida", "Food and drink") ? tr("Comida","Food") : cat.group;
       grouped.set(label, (grouped.get(label) ?? 0) + c.amountMinor);
     }
     const sorted = [...grouped.entries()].map(([name, amountMinor]) => ({ name, amountMinor })).sort((a, b) => b.amountMinor - a.amountMinor);
     if (sorted.length <= 4) return sorted;
     return [
       ...sorted.slice(0, 3),
-      { name: "Outros", amountMinor: sorted.slice(3).reduce((acc, x) => acc + x.amountMinor, 0) },
+      { name: tr("Outros", "Others"), amountMinor: sorted.slice(3).reduce((acc, x) => acc + x.amountMinor, 0) },
     ];
   }, [cur]);
 
@@ -190,7 +192,7 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
           <ArrowLeft aria-hidden="true" />
         </IconButton>
         <div className="graficos__titulo">
-          <h1>Gráficos</h1>
+          <h1>{tr("Gráficos", "Charts")}</h1>
           <p>{group.name}{intervalo ? ` · ${intervalo}` : ""}</p>
         </div>
         <ThemeToggle />
@@ -212,7 +214,7 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
       ) : (
         <>
           {currencies.length > 1 && (
-            <div className="graficos__moedas" role="group" aria-label="Moeda">
+            <div className="graficos__moedas" role="group" aria-label={tr("Moeda", "Currency")}>
               {currencies.map((c) => (
                 <button key={c} type="button" aria-pressed={c === currency} onClick={() => setSelectedCurrency(c)}>
                   {c}
@@ -227,17 +229,17 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
               <strong>{formatCompactMoney(cur.totalMinor, currency)}</strong>
             </div>
             <div className="graficos__kpi">
-              <span>Por pessoa</span>
+              <span>{tr("Por pessoa", "Per person")}</span>
               <strong>{formatCompactMoney(avgPerson, currency)}</strong>
             </div>
             <div className="graficos__kpi">
-              <span>Por dia</span>
+              <span>{tr("Por dia", "Per day")}</span>
               <strong>{formatCompactMoney(avgDay, currency)}</strong>
             </div>
           </div>
 
-          <section className="graficos__card" aria-label="Gastos por dia">
-            <h2>Gastos por dia</h2>
+          <section className="graficos__card" aria-label={tr("Gastos por dia", "Daily spending")}>
+            <h2>{tr("Gastos por dia", "Daily spending")}</h2>
             <div className="graficos__dias">
               {days.map((d) => {
                 const { dia, mes: mesCurto } = partesDaData(d.date);
@@ -265,9 +267,9 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
             </div>
           </section>
 
-          <section className="graficos__card" aria-label="Por pessoa">
-            <h2>Por pessoa</h2>
-            <div className="graficos__media-nota">Média {formatCompactMoney(avgPerson, currency)}</div>
+          <section className="graficos__card" aria-label={tr("Por pessoa", "Per person")}>
+            <h2>{tr("Por pessoa", "Per person")}</h2>
+            <div className="graficos__media-nota">{tr("Média", "Average")} {formatCompactMoney(avgPerson, currency)}</div>
             <div className="graficos__pessoas">
               {peoplePaid.map((p, idx) => (
                 <div key={p.userId} className="graficos__pessoa-linha">
@@ -289,10 +291,10 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
           </section>
 
           {matrixPeople.length > 0 && matrixDates.length > 0 && (
-            <section className="graficos__card" aria-label="Dia por pessoa">
+            <section className="graficos__card" aria-label={tr("Dia por pessoa", "Day by person")}>
               <div className="graficos__card-topo">
-                <h2>Dia × Pessoa</h2>
-                {matrixDates.length > 3 && <span className="graficos__dica">Deslize ↔</span>}
+                <h2>{tr("Dia × Pessoa", "Day × Person")}</h2>
+                {matrixDates.length > 3 && <span className="graficos__dica">{tr("Deslize ↔", "Swipe ↔")}</span>}
               </div>
               <div className="graficos__matriz-wrap">
                 <table className="graficos__matriz">
@@ -326,8 +328,8 @@ function ComandaGraficos({ group, totals, me }: { group: GroupDetail; totals: Gr
           )}
 
           {categories.length > 0 && cur.totalMinor > 0 && (
-            <section className="graficos__card" aria-label="Por categoria">
-              <h2>Por categoria</h2>
+            <section className="graficos__card" aria-label={tr("Por categoria", "By category")}>
+              <h2>{tr("Por categoria", "By category")}</h2>
               <div className="comanda-barra" style={{ marginTop: 0 }} aria-hidden="true">
                 {categories.map((c, idx) => (
                   <span

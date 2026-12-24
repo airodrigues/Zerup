@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { Check, Copy, Link2, MessageCircle, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { formatPhone, normalizePhone } from "../../shared/phone";
@@ -34,8 +35,8 @@ export function PersonalInviteSheet({ group, person, close }: {
     event.preventDefault();
     if (busy) return;
     if (person) return create.mutate({ personId: person.id });
-    if (!normalizePhone(phone)) return setInvalid(true);
-    create.mutate({ name: name.trim(), phone });
+    if (phone && !normalizePhone(phone)) return setInvalid(true);
+    create.mutate({ name: name.trim(), phone: phone || undefined });
   }
 
   function revoke() {
@@ -47,7 +48,7 @@ export function PersonalInviteSheet({ group, person, close }: {
   }
 
   return (
-    <Sheet aberta aoFechar={close} titulo={link ? (existing ? "Compartilhar grupo" : "Convite pronto") : person ? person.name : "Convidar amigo"}>
+    <Sheet aberta aoFechar={close} titulo={link ? (existing ? "Compartilhar grupo" : "Convite pronto") : person ? person.name : tr("Convidar participante", "Invite participant")}>
       <div className="pilha pilha--folgada convite-pessoal">
         {target && (
           <div className="convite-pessoal__nome">
@@ -57,48 +58,48 @@ export function PersonalInviteSheet({ group, person, close }: {
         )}
         {link ? (
           <>
-            <p>{link.person.name} já faz parte de <strong>{group.name}</strong>. {existing
-              ? "O link abre o grupo com a conta que essa pessoa já usa."
-              : "Você já pode dividir despesas com essa pessoa."}</p>
-            {!existing && <p className="texto-2 pequeno">Envie só para essa pessoa. O link dá acesso à conta uma única vez e vale por 7 dias.</p>}
+            <p>{link.person.name} {tr("já faz parte de", "already belongs to")} <strong>{group.name}</strong>. {existing
+              ? tr("O link abre o grupo com a conta que essa pessoa já usa.", "This link opens the group with their existing account.")
+              : tr("Você já pode dividir despesas com essa pessoa.", "You can already share expenses with this person.")}</p>
+            {!existing && <p className="texto-2 pequeno">{tr("Envie só para essa pessoa. O link vale por 7 dias. Confirme a identidade antes de aprovar o pedido.", "Only send this to the intended recipient. The link expires in 7 days. Check their identity before approval.")}</p>}
             <div className="pilha">
               <a className={classeBotao({ largo: true })} target="_blank" rel="noreferrer" href={link.whatsappUrl}>
-                <MessageCircle size={20} /> Abrir no WhatsApp
+                <MessageCircle size={20} /> {tr("Abrir no WhatsApp", "Open WhatsApp")}
               </a>
               <InviteQr key={link.url} url={link.url} />
               <Button variante="contorno" largo icone={copied ? <Check /> : <Copy />} onClick={async () => {
                 if (await copiarTexto(link.url)) setCopied(true);
                 else toast(t.amigos.naoCopiou, { erro: true });
               }}>{copied ? "Link copiado" : "Copiar link direto"}</Button>
-              <input className="campo__entrada" readOnly aria-label="Link do convite" value={link.url} onFocus={(e) => e.target.select()} />
+              <input className="campo__entrada" readOnly aria-label={tr("Link do convite", "Invitation link")} value={link.url} onFocus={(e) => e.target.select()} />
             </div>
           </>
         ) : (
           <form className="pilha pilha--folgada" onSubmit={submit} noValidate>
             {person ? (
-              <p>{existing ? "Compartilhe o endereço do grupo. A pessoa usa a conta que já tem."
-                : active ? "O convite está pendente. Gerar outro link invalida o anterior."
-                : "Ao confirmar o convite, a pessoa entra direto no grupo, sem criar senha."}</p>
+              <p>{existing ? tr("Compartilhe o endereço do grupo. A pessoa usa a conta que já tem.", "Share the group link. The recipient can use their existing account.")
+                : active ? tr("O convite está pendente. Gerar outro link invalida o anterior.", "This invitation is pending. A new link replaces the previous one.")
+                : tr("Você precisará aprovar a vinculação ao histórico desta pessoa.", "You will need to approve access to this person's history.")}</p>
             ) : (
               <>
-                <p>Adicione alguém ao grupo <strong>{group.name}</strong> e envie o convite pelo WhatsApp.</p>
+                <p>{tr("Adicione alguém ao grupo", "Add someone to the group")} <strong>{group.name}</strong> {tr("e envie o convite pelo WhatsApp.", "and send the invitation via WhatsApp.")}</p>
                 <div className="pilha">
-                  <Field rotulo="Nome" placeholder="Nome do amigo" autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-                  <PhoneField rotulo="Celular" autoComplete="off" valor={phone} aoMudar={(v) => { setInvalid(false); setPhone(v); }}
+                  <Field rotulo={tr("Nome", "Name")} placeholder={tr("Nome do amigo", "Friend's name")} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+                  <PhoneField rotulo={tr("Celular (opcional)", "Phone number (optional)")} autoComplete="off" valor={phone} aoMudar={(v) => { setInvalid(false); setPhone(v); }}
                     erro={invalid ? t.campos.celularInvalido : null} />
                 </div>
-                <p className="pequeno texto-2">Quem já usa o Zerup mantém a própria conta. Quem é novo entra com um toque, sem senha.</p>
+                <p className="pequeno texto-2">{tr("Quem receber o convite poderá solicitar acesso com uma conta nova ou existente.", "The recipient can request access with a new or existing account.")}</p>
               </>
             )}
             {create.isError && <p role="alert" className="aviso">{mensagemDe(create.error)}</p>}
-            <Button type="submit" largo ocupado={busy} disabled={!person && (!name.trim() || !phone)}
+            <Button type="submit" largo ocupado={busy} disabled={!person && !name.trim()}
               icone={person ? <Link2 /> : <UserPlus />}>
               {existing ? "Compartilhar grupo" : active ? "Gerar novo link" : person ? "Gerar convite" : "Adicionar e convidar"}
             </Button>
           </form>
         )}
         {cancel.isError && <p role="alert" className="aviso">{mensagemDe(cancel.error)}</p>}
-        {active && !existing && <Button variante="quieto" largo disabled={busy} onClick={revoke}>Cancelar convite</Button>}
+        {active && !existing && <Button variante="quieto" largo disabled={busy} onClick={revoke}>{tr("Cancelar convite", "Cancel invitation")}</Button>}
       </div>
     </Sheet>
   );

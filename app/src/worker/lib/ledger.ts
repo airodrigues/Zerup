@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { expenseDebts, netByUser, simplifyDebts, sumDebts, type Debt, type ShareRow } from "../../shared/balances";
 import type { DebtDto, ExpenseDto, Money, Person } from "../../shared/schemas";
 import type { Db } from "../db/client";
-import { expenses, groupMembers, groups, shares, users, type ExpenseRow } from "../db/schema";
+import { expenses, departures, groupMembers, groups, shares, users, type ExpenseRow } from "../db/schema";
 import { toPerson } from "./people";
 
 /**
@@ -116,7 +116,7 @@ export async function pairBalances(db: Db, me: string): Promise<PairBalance[]> {
     groupId: groups.id, currency: expenses.currencyCode, userId: shares.userId, settlementId,
     paid: sql<number>`sum(${shares.paidMinor})`, owed: sql<number>`sum(${shares.owedMinor})`,
   }).from(groups).innerJoin(expenses, eq(expenses.groupId, groups.id)).innerJoin(shares, eq(shares.expenseId, expenses.id))
-    .where(and(inArray(groups.id, mine), eq(groups.simplifyByDefault, true), isNull(groups.deletedAt), isNull(expenses.deletedAt)))
+    .where(and(or(inArray(groups.id, mine), inArray(groups.id,db.select({id:departures.groupId}).from(departures).where(eq(departures.userId,me)))), eq(groups.simplifyByDefault, true), isNull(groups.deletedAt), isNull(expenses.deletedAt)))
     .groupBy(groups.id, expenses.currencyCode, shares.userId, settlementId);
   const simplified = groupBy(totals.map((row) => ({ ...row, expenseId: "" })), (r) => r.groupId);
 

@@ -27,18 +27,8 @@ export const setupSchema = z.object({
   password: passwordSchema,
 });
 
-export const ownerRecoverySchema = z.object({
-  phone: z.string().max(32),
-  code: z.string().trim().regex(/^[a-f0-9]{32}$/i, "Confira o código de recuperação.").toLowerCase(),
-  password: pinSchema,
-});
-
-export const resetTestDataSchema = z.object({
-  confirm: z.literal("LIMPAR"),
-});
-
 export const loginSchema = z.object({
-  phone: z.string(),
+  phone: z.string().trim().max(254),
   password: z.string().min(1).max(200),
 });
 
@@ -66,6 +56,7 @@ export const updatePersonSchema = z
   .refine((v) => v.name !== undefined || v.phone !== undefined);
 
 export const acceptInviteSchema = z.object({
+  phone: z.string().optional(),
   /** Opcional: o link já basta para entrar; a senha pode ser criada depois, na Conta. */
   password: passwordSchema.optional(),
   name: nameSchema.optional(),
@@ -84,7 +75,7 @@ export type Person = {
 
 /** A própria conta de quem está logado. */
 export type Me = Person & {
-  isOwner: boolean;
+  email?: string | null;
   /** Falso para quem entrou pelo link e ainda não criou senha. */
   hasPassword: boolean;
   defaultCurrency: string;
@@ -178,7 +169,7 @@ export const settleAllSchema = z.object({ friendId: idSchema, date: dateSchema }
 
 export const addMemberSchema = z.object({ personId: idSchema });
 export const removeFriendSchema = z.object({ groupIds: z.array(idSchema).max(80).default([]) });
-export const personalInviteSchema = z.union([addMemberSchema.strict(), z.object({ name: nameSchema, phone: z.string().min(1) }).strict()]);
+export const personalInviteSchema = z.union([addMemberSchema.strict(), z.object({ name: nameSchema, phone: z.string().optional() }).strict()]);
 export type PersonalInviteInput = z.input<typeof personalInviteSchema>;
 export type PersonalInvite = { person: Person; url: string; whatsappUrl: string; kind: "invite" | "member" };
 
@@ -289,7 +280,9 @@ export type GroupNotes = { text: string; version: number; updatedAt: number | nu
 export type GroupDetail = GroupSummary & {
   closedAt: number | null;
   canClose: boolean;
-  observer: boolean;
+  creatorId: string;
+  autoJoin: boolean;
+  requests: { id: string; name: string; participant: string | null }[];
   hasPending: boolean;
   /** Há despesas ou acertos registrados, mesmo que os saldos estejam zerados. */
   hasActivity: boolean;
@@ -354,4 +347,4 @@ export type ActivityItem = {
 
 export type ActivityFeed = { items: ActivityItem[]; unread: number };
 
-export type GroupInviteInfo = { groupId: string; groupName: string; memberCount: number; alreadyMember: boolean };
+export type GroupInviteInfo = { autoJoin: boolean; groupId: string; groupName: string; memberCount: number; alreadyMember: boolean };

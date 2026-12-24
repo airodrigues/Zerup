@@ -25,7 +25,7 @@ export function inviteMessage(kind: InviteKind, inviterName: string, url: string
 
 export function personalMessage(inviter: string, group: string, url: string, firstAccess: boolean): string {
   const note = firstAccess
-    ? "Entre sem senha. O convite é pessoal, vale por 7 dias e só funciona uma vez."
+    ? "Solicite acesso com sua conta. O convite é pessoal e vale por 7 dias."
     : "Abra o grupo com sua conta do Zerup.";
   return `${inviter} adicionou você ao grupo “${group}” no Zerup.\n\n${note}\n\n${wifiInviteUrl(url)}`;
 }

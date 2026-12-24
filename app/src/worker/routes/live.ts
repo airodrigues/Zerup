@@ -1,3 +1,4 @@
+import { meter } from "../lib/usage";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY } from "../../shared/categories";
@@ -11,8 +12,8 @@ import {
   type LiveState,
 } from "../../shared/live";
 import { requireUser } from "../auth/middleware";
-import { expenses, friendships, groupMembers, groups, shares } from "../db/schema";
-import { canAdminGroups, fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { expenses, groupMembers, groups, shares } from "../db/schema";
+import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { linkToken, newId, now } from "../lib/ids";
 import { isMember, memberIds, peopleByIds } from "../lib/ledger";
 import { areFriends, orderedPair } from "../lib/people";
@@ -27,7 +28,7 @@ export const liveStub = (env: Env, id: string) => env.LIVE.get(env.LIVE.idFromNa
 /** Carrega a sessão exigindo que quem pede seja participante. */
 export async function loadLive(c: Ctx, id: string): Promise<LiveState> {
   const state = await liveStub(c.env, id).getState();
-  if (!state || (!state.participants.some((p) => p.id === c.var.user.id) && !(state.groupId && canAdminGroups(c) && state.creatorId === c.var.user.id))) {
+  if (!state || !state.participants.some(p => p.id === c.var.user.id) || (state.groupId && !await isMember(c.var.db, state.groupId, c.var.user.id))) {
     fail("not_found", "Divisão ao vivo não encontrada. Ela pode ter expirado.");
   }
   return state;
@@ -56,7 +57,7 @@ liveRoutes.post("/", async (c) => {
   let participantIds: string[];
   if (groupId) {
     const g = (await db.select().from(groups).where(eq(groups.id, groupId)).limit(1))[0];
-    if (!g || g.deletedAt !== null || (!canAdminGroups(c) && !(await isMember(db, groupId, me.id)))) fail("not_found", "Grupo não encontrado.");
+    if (!g || g.deletedAt !== null || (!(await isMember(db, groupId, me.id)))) fail("not_found", "Grupo não encontrado.");
     participantIds = await memberIds(db, groupId);
   } else {
     const friends = [...new Set(body.friendIds)].filter((id) => id !== me.id);
@@ -84,6 +85,7 @@ liveRoutes.post("/", async (c) => {
     closedExpenseId: null,
     createdAt: now(),
   };
+  await meter(c,"live");
   await liveStub(c.env, id).init(state);
   return c.json({ state });
 });
@@ -132,23 +134,14 @@ liveRoutes.post("/:id/people", async (c) => {
   if (state.groupId) {
     // a sessão dura até 24 horas: o grupo pode ter sido excluído, ou quem criou pode ter saído
     const g = (await db.select().from(groups).where(eq(groups.id, state.groupId)).limit(1))[0];
-    if (!g || g.deletedAt !== null || (!canAdminGroups(c) && !(await isMember(db, state.groupId, c.var.user.id)))) {
-      fail("forbidden", "Você não está mais neste grupo.");
+    if (!g || g.deletedAt !== null || g.createdBy !== c.var.user.id) {
+      fail("forbidden", "Só o responsável pelo grupo pode incluir participantes.");
     }
   }
   const { person } = await addPersonFor(c, body);
   if (state.groupId && !(await isMember(db, state.groupId, person.id))) {
     const t = now();
-    const current = await memberIds(db, state.groupId);
-    await db.batch([
-      db.insert(groupMembers).values({ groupId: state.groupId, userId: person.id, addedBy: c.var.user.id, createdAt: t }),
-      ...current.map((o) =>
-        db
-          .insert(friendships)
-          .values({ id: newId(), ...orderedPair(person.id, o), createdAt: t })
-          .onConflictDoNothing(),
-      ),
-    ]);
+    await db.insert(groupMembers).values({ groupId: state.groupId, userId: person.id, addedBy: c.var.user.id, createdAt: t });
   }
   return c.json({ state: sent(await liveStub(c.env, id).addParticipant({ id: person.id, name: person.name })) });
 });

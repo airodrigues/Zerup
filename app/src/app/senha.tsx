@@ -1,3 +1,4 @@
+import { tr } from "../shared/locale";
 import { KeyRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { PASSWORD_MIN } from "../shared/schemas";
@@ -38,7 +39,7 @@ export function PasswordSheet({ aberta, aoFechar, temSenha, pin = false }: { abe
   function enviar(e: FormEvent) {
     e.preventDefault();
     if (pin && next !== confirm) {
-      setErro("Os PINs não coincidem.");
+      setErro(tr("Os PINs não coincidem.", "The PINs do not match."));
       return;
     }
     if (next.length < PASSWORD_MIN) {
@@ -74,8 +75,8 @@ export function PasswordSheet({ aberta, aoFechar, temSenha, pin = false }: { abe
             />
           )}
           {pin ? <>
-            <PinField rotulo="Novo PIN" ajuda="Use 6 dígitos." valor={next} aoMudar={setNext} />
-            <PinField rotulo="Confirme o PIN" erro={erro} valor={confirm} aoMudar={setConfirm} />
+            <PinField rotulo={tr("Novo PIN", "New PIN")} ajuda={tr("Use 6 dígitos.", "Use 6 digits.")} valor={next} aoMudar={setNext} />
+            <PinField rotulo={tr("Confirme o PIN", "Confirm PIN")} erro={erro} valor={confirm} aoMudar={setConfirm} />
           </> : <Field
             rotulo={temSenha ? t.campos.senhaNova : t.campos.senha}
             ajuda={t.campos.senhaAjuda}

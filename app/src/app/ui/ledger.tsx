@@ -143,7 +143,7 @@ export function MoneyField({
         className="campo__entrada"
         inputMode="decimal"
         autoComplete="off"
-        placeholder="0,00"
+        placeholder={formatMoneyInput(0,moeda)}
         value={texto}
         autoFocus={autoFocus}
         aria-invalid={erro ? true : undefined}

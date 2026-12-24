@@ -40,12 +40,12 @@ describe("grupo de WhatsApp", () => {
     expect(ok.body.group.whatsappUrl).toBe(WA);
 
     const desfeito = await call("PATCH", "/api/groups/" + casa, { cookie: bia.cookie, body: { whatsappUrl: null, version: ok.body.group.version } });
-    expect(desfeito.body.group.whatsappUrl).toBeNull();
+    expect(desfeito.status).toBe(403);
   });
 });
 
 describe("link de convite do grupo", () => {
-  it("quem tem conta entra pelo link e vira amigo dos membros", async () => {
+  it("quem tem conta pede entrada e aguarda aprovação sem criar amizades", async () => {
     const criado = await call("POST", "/api/groups/" + casa + "/invite-link", { cookie: ale.cookie });
     const code = criado.body.group.inviteCode;
     expect(code).toMatch(/^[A-Za-z0-9_-]{20,}$/);
@@ -54,11 +54,16 @@ describe("link de convite do grupo", () => {
     expect(info.body).toMatchObject({ groupName: "Casa", memberCount: 2, alreadyMember: false });
 
     const entrou = await call("POST", "/api/group-invites/" + code + "/join", { cookie: duda.cookie });
-    expect(entrou.status).toBe(200);
+    expect(entrou.status).toBe(202);
+    expect((await call("GET","/api/groups/"+casa,{cookie:duda.cookie})).status).toBe(404);
+    const request = (await grupo(ale.cookie,casa)).requests[0];
+    const path = "/api/groups/"+casa+"/requests/"+request.id;
+    expect((await call("POST",path,{cookie:bia.cookie,body:{approve:true}})).status).toBe(403);
+    expect((await call("POST",path,{cookie:ale.cookie,body:{approve:true}})).status).toBe(200);
     expect(entrou.body.groupId).toBe(casa);
     expect((await grupo(duda.cookie, casa)).memberCount).toBe(3);
     const amigos = await call("GET", "/api/people", { cookie: duda.cookie });
-    expect(amigos.body.people.map((p: any) => p.name)).toContain("Bia");
+    expect(amigos.body.people.map((p: any) => p.name)).not.toContain("Bia");
 
     // entrar de novo não duplica
     await call("POST", "/api/group-invites/" + code + "/join", { cookie: duda.cookie });
@@ -206,8 +211,11 @@ describe("acertar tudo", () => {
 
     const res = await call("POST", "/api/payments/settle-all", { cookie: ale.cookie, body: { friendId: bia.id, date: HOJE } });
     expect(res.status).toBe(200);
-    expect(res.body.created).toBe(antes.body.contexts.reduce((n: number, c: any) => n + c.balances.length, 0));
+    expect(res.body.created + res.body.pending).toBe(antes.body.contexts.reduce((n: number, c: any) => n + c.balances.length, 0));
 
+    const reports = await call("GET","/api/payments/reports",{cookie:bia.cookie});
+    expect(reports.body).toHaveLength(1);
+    expect((await call("POST","/api/payments/reports/"+reports.body[0].id,{cookie:bia.cookie,body:{status:"confirmed"}})).status).toBe(200);
     const depois = await call("GET", "/api/friends/" + bia.id, { cookie: ale.cookie });
     expect(depois.body.balances).toEqual([]);
     expect(depois.body.contexts).toEqual([]);

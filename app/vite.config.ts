@@ -23,7 +23,7 @@ const localSession: Connect.NextHandleFunction = (req, res, next) => {
 // `--mode teste` usa um banco local à parte (.wrangler/state-teste), para conferir
 // telas sem tocar nos dados de quem está usando o app em desenvolvimento.
 export default defineConfig(({ mode }) => ({
-  define: { __ZERUP_WIFI_HOST__: JSON.stringify(mode === "teste" ? wifiHost : "") },
+  define: { __ZERUP_TEST__: JSON.stringify(mode === "teste"), __ZERUP_WIFI_HOST__: JSON.stringify(mode === "teste" ? wifiHost : "") },
   preview: { port: 4273, strictPort: true, allowedHosts: mode === "teste" ? [wifiHost] : [] },
   server: { port: 5273, strictPort: true, allowedHosts: mode === "teste" ? [wifiHost] : [] },
   plugins: [
@@ -49,7 +49,7 @@ export default defineConfig(({ mode }) => ({
         display: "standalone",
         orientation: "portrait",
         background_color: "#f6f3ec",
-        theme_color: "#d96b38",
+        theme_color: "#141311",
         icons: [
           { src: "pwa-64x64.png", sizes: "64x64", type: "image/png" },
           { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },

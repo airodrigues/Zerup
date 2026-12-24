@@ -12,12 +12,6 @@ export type AppEnv = {
 
 export type Ctx = Context<AppEnv>;
 
-/** Acesso temporário a grupos sem adicionar o administrador à divisão. */
-export function canAdminGroups(c: Ctx) {
-  const access: string | undefined = c.env.ADMIN_GROUP_ACCESS;
-  return c.var.user.isOwner && access === "enabled";
-}
-
 const STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   invalid: 400,
   unauthorized: 401,

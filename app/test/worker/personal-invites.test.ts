@@ -12,7 +12,7 @@ async function trip() {
 
 const lookup = (url: string) => "/api/invites/" + url.split("/").pop();
 
-it("acesso direto pelo WhatsApp preserva uma despesa lançada antes do primeiro acesso", async () => {
+it("vinculação aprovada preserva uma despesa lançada antes do primeiro acesso", async () => {
   const { cookie, path, issue, id } = await trip();
   const link = await issue({ name: "Ricardo", phone: "(81) 99999-1001" });
   expect(link.status).toBe(200);
@@ -34,8 +34,12 @@ it("acesso direto pelo WhatsApp preserva uma despesa lançada antes do primeiro 
   expect((await call("GET", endpoint)).body).toMatchObject({ groupName: "Recife", trip: true, name: "Ricardo" });
   expect((await call("GET", endpoint)).status).toBe(200);
   expect((await call("POST", endpoint + "/accept", { cookie, body: {} })).status).toBe(409);
-  const accepted = await call("POST", endpoint + "/accept", { body: {} });
-  expect(accepted.body).toMatchObject({ groupId: id, user: { id: guest, hasPassword: false, registrationStatus: "confirmed" } });
+  const accepted = await call("POST", endpoint + "/accept", { body: {name:"Ricardo",phone:"81999991001",password:"segredo1"} });
+  expect(accepted.status).toBe(202);
+  expect((await call("GET",path,{cookie:accepted.cookie})).status).toBe(404);
+  const request = (await call("GET",path,{cookie})).body.group.requests[0];
+  expect(request.participant).toBe(guest);
+  expect((await call("POST",path+"/requests/"+request.id,{cookie,body:{approve:true}})).status).toBe(200);
   const after = (await call("GET", path, { cookie: accepted.cookie })).body.group;
   expect(after.pendingInviteIds).toEqual([]);
   expect(after.myBalances).toEqual([{ currency: "BRL", amountMinor: -8000 }]);
@@ -66,7 +70,7 @@ it("uma conta ativa recebe apenas o endereço do grupo e não é duplicada", asy
   expect(link.body).toMatchObject({ kind: "member", url: ORIGIN + "/grupos/" + id, person: { id: friend.id, name: "Ana" } });
   await issue({ personId: friend.id });
   expect((await call("GET", path, { cookie: friend.cookie })).body.group.memberCount).toBe(2);
-  expect((await call("POST", "/api/people/" + friend.id + "/invite", { cookie })).status).toBe(409);
+  expect((await call("POST", "/api/people/" + friend.id + "/invite", { cookie })).status).toBe(403);
 });
 
 it("recusa não membros, emitentes sem permissão e grupos excluídos", async () => {
@@ -77,7 +81,7 @@ it("recusa não membros, emitentes sem permissão e grupos excluídos", async ()
   expect((await issue({ personId }, other.cookie)).status).toBe(404);
   await issue({ personId: other.id });
   expect((await issue({ personId }, other.cookie)).status).toBe(403);
-  expect((await call("DELETE", path + "/personal-invites/" + personId, { cookie: other.cookie })).status).toBe(404);
+  expect((await call("DELETE", path + "/personal-invites/" + personId, { cookie: other.cookie })).status).toBe(403);
   expect((await issue({ name: "Nome", phone: " " })).status).toBe(400);
   await call("DELETE", path, { cookie });
   await call("POST", path + "/restore", { cookie });

@@ -1,26 +1,47 @@
+import { tr } from "../../shared/locale";
+import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router";
 import { t } from "../strings";
-import { Comanda, Marca } from "../ui/bits";
+import { Comanda } from "../ui/bits";
 import { ThemeToggle } from "../ui/ThemeToggle";
+import { useEscuro } from "../tema";
+import pluma from "../assets/pluma.svg";
+import rio from "../assets/rio.svg";
+import petrol from "../assets/rio-petrol.svg";
 
-/**
- * Moldura das telas sem sessão (entrar, instalar, convite). A vitrine mostra o
- * produto fazendo o que ele faz: uma comanda rachada em quatro.
- */
-export function EntryLayout({ children }: { children: ReactNode }) {
+export function EntryBrand({ welcome = false }: { welcome?: boolean }) {
+  const dark = useEscuro();
+  const Logo = welcome ? "h1" : "strong";
   return (
-    <div className="entrada">
-      <div className="entrada__tema">
+    <>
+      <Logo className="entrada-marca">{t.app.nome}</Logo>
+      <span className="assinatura">by <img src={pluma} alt="" />PlumaByte</span>
+      <img className="paisagem" src={dark ? petrol : rio} alt="" width="352" height="215" />
+    </>
+  );
+}
+
+type Props = { children: ReactNode; back?: string; onBack?: () => void };
+
+export function EntryLayout({ children, back = "/entrar", onBack }: Props) {
+  return (
+    <main className="entrada">
+      <header>
+        {onBack ? (
+          <button type="button" className="botao-icone" aria-label={tr("Voltar ao convite", "Back to invitation")} onClick={onBack}><ArrowLeft /></button>
+        ) : (
+          <Link className="botao-icone" aria-label={tr("Voltar", "Back")} to={back}><ArrowLeft /></Link>
+        )}
         <ThemeToggle />
-      </div>
-      <div className="entrada__vitrine">
-        <Marca />
-        <p className="entrada__lema">{t.app.lema}</p>
+      </header>
+      <div className="entrada-arte">
+        <EntryBrand />
         <Comanda className="entrada__comanda">
           <p className="comanda__titulo">{t.vitrine.titulo}</p>
           <div className="comanda__linha">
             <span>{t.vitrine.total}</span>
-            <strong>R$ 96,00</strong>
+            <strong>{tr("R$ 96,00", "R$96.00")}</strong>
           </div>
           <div className="comanda__linha">
             <span>{t.vitrine.pessoas}</span>
@@ -28,11 +49,11 @@ export function EntryLayout({ children }: { children: ReactNode }) {
           </div>
           <div className="comanda__linha">
             <span>{t.vitrine.porPessoa}</span>
-            <strong>R$ 24,00</strong>
+            <strong>{tr("R$ 24,00", "R$24.00")}</strong>
           </div>
         </Comanda>
       </div>
-      <div className="entrada__form">{children}</div>
-    </div>
+      <div className="entrada-conteudo">{children}</div>
+    </main>
   );
 }

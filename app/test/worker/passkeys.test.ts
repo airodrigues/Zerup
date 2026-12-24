@@ -92,7 +92,7 @@ it("cadastra por sessão, autentica sem telefone, rejeita reutilização e respe
   expect((await loginVerify(forged.cookie, { ...wrongSignature, id: key.id, rawId: key.id })).status).toBe(401);
   const result = await loginVerify(attempt.cookie, signed);
   expect(result.status).toBe(200);
-  expect(result.body.user.isOwner).toBe(true);
+  expect(result.body.user.isOwner).toBeUndefined();
   expect((await call("GET", "/api/me", { cookie: result.cookie })).body.user.id).toBe(result.body.user.id);
   expect((await loginVerify(attempt.cookie, signed)).status).toBe(410);
   const repeated = await login();
@@ -104,10 +104,8 @@ it("cadastra por sessão, autentica sem telefone, rejeita reutilização e respe
 
 it("protege o cadastro e aceita convidados que entraram sem senha", async () => {
   const owner = await ownerCookie();
-  const group = await call("POST", "/api/groups", { cookie: owner, body: { name: "Viagem", memberIds: [] } });
-  const invite = await call("POST", "/api/groups/" + group.body.group.id + "/personal-invites", {
-    cookie: owner, body: { name: "Ana", phone: "11985430067" },
-  });
+  const person = await call("POST", "/api/people", {cookie:owner,body:{name:"Ana",phone:"11985430067"}});
+  const invite = await call("POST", "/api/people/"+person.body.person.id+"/invite", {cookie:owner});
   const guest = await call("POST", "/api/invites/" + invite.body.url.split("/").pop() + "/accept", { body: {} });
   expect(guest.body.user.hasPassword).toBe(false);
   const key = await device();
@@ -118,7 +116,7 @@ it("protege o cadastro e aceita convidados que entraram sem senha", async () => 
   const attempt = await login();
   const signed = await key.sign(attempt.body.challenge, start.body.user.id, 0);
   const result = await loginVerify(attempt.cookie, signed);
-  expect(result.body.user).toMatchObject({ id: guest.body.user.id, isOwner: false });
+  expect(result.body.user).toMatchObject({ id: guest.body.user.id });
   const expired = await login();
   await db().prepare("UPDATE passkey_challenges SET expires_at=0").run();
   expect((await loginVerify(expired.cookie, await key.sign(expired.body.challenge, start.body.user.id, 0))).status).toBe(410);
@@ -127,7 +125,6 @@ it("protege o cadastro e aceita convidados que entraram sem senha", async () => 
   expect((await begin(owner, "segredo1")).status).toBe(200);
   expect((await begin(guest.cookie!)).status).toBe(200);
   const reset = await call("POST", "/api/people/" + guest.body.user.id + "/recovery", { cookie: owner });
-  const token = reset.body.url.split("/").pop();
-  const recovered = await call("POST", "/api/invites/" + token + "/accept", { body: { password: "senha-de-teste" } });
-  expect((await call("GET", route, { cookie: recovered.cookie })).body.keys).toEqual([]);
+  expect(reset.status).toBe(404);
+  expect((await call("GET", route, { cookie: guest.cookie })).body.keys).toHaveLength(1);
 });

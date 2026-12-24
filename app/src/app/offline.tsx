@@ -1,3 +1,4 @@
+import { tr } from "../shared/locale";
 import { dehydrate, hydrate, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { del, get, set } from "idb-keyval";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,8 +9,9 @@ import { useRefreshLedger } from "./queries";
 import { t } from "./strings";
 import { useToast } from "./ui/bits";
 
-const CACHE_KEY = "zerup-cache-v1";
-const OUTBOX_KEY = "zerup-outbox-v1";
+const CACHE_KEY = "zerup-cache-v2:";
+const ACTIVE = "zerup-cache-account";
+const outboxKey = (id: string) => "zerup-outbox-v2:" + id;
 const UM_DIA = 24 * 60 * 60 * 1000;
 
 /* ---------- Leitura offline: o que já foi visto fica guardado no aparelho ---------- */
@@ -17,7 +19,10 @@ const UM_DIA = 24 * 60 * 60 * 1000;
 /** Restaura o cache salvo. Chamado uma vez, antes de montar o app. */
 export async function restaurarCache(qc: QueryClient): Promise<void> {
   try {
-    const salvo = await get<{ quando: number; estado: unknown }>(CACHE_KEY);
+    await del("zerup-cache-v1");
+    const account = await get<string>(ACTIVE);
+    if (!account) return;
+    const salvo = await get<{ quando: number; estado: unknown }>(CACHE_KEY + account);
     // cache velho demais mais atrapalha que ajuda: saldo de uma semana atrás engana
     if (salvo && Date.now() - salvo.quando < 7 * UM_DIA) hydrate(qc, salvo.estado as never);
   } catch {
@@ -31,51 +36,62 @@ export function manterCache(qc: QueryClient): void {
   qc.getQueryCache().subscribe(() => {
     clearTimeout(timer);
     timer = setTimeout(() => {
+      const account = qc.getQueryData<{id:string}>(["me"])?.id;
+      if (!account) return;
       const estado = dehydrate(qc, {
         // convite e divisão ao vivo são passageiros; o resto é o que a pessoa quer ver sem rede
         shouldDehydrateQuery: (q) =>
           q.state.status === "success" &&
-          !["invite", "group-invite", "live", "setup", "passkeys", "pix"].includes(String(q.queryKey[0])) &&
+          !["invite", "group-invite", "live", "setup", "passkeys", "pix", "payment-reports","access-options"].includes(String(q.queryKey[0])) &&
           // "ninguém logado" não é algo a lembrar: só a conta de quem entrou fica guardada
           !(q.queryKey[0] === "me" && q.state.data === null),
       });
-      void set(CACHE_KEY, { quando: Date.now(), estado }).catch(() => undefined);
+      void set(CACHE_KEY + account, { quando: Date.now(), estado }).then(() => {
+        if (qc.getQueryData<{id:string}>(["me"])?.id === account) return set(ACTIVE,account);
+      }).catch(() => undefined);
     }, 1500);
   });
 }
 
 export async function limparCacheLeitura(): Promise<void> {
-  await del(CACHE_KEY).catch(() => undefined);
+  const account = await get<string>(ACTIVE).catch(() => undefined);
+  await del(ACTIVE).catch(() => undefined);
+  if (account) await del(CACHE_KEY + account).catch(() => undefined);
 }
 
-/** Ao sair da conta, nada da sessão anterior fica no aparelho. */
+/** A fila privada da conta continua disponível após nova autenticação. */
 export async function limparDadosLocais(): Promise<void> {
-  await Promise.all([del(CACHE_KEY), del(OUTBOX_KEY)]).catch(() => undefined);
+  await limparCacheLeitura();
 }
 
 /* ---------- Escrita offline: fila de despesas ---------- */
 
-const store: OutboxStore = {
-  read: async () => (await get<Pending[]>(OUTBOX_KEY).catch(() => undefined)) ?? [],
-  write: async (items) => {
-    await set(OUTBOX_KEY, items).catch(() => undefined);
-  },
-};
+function storeFor(userId: string): OutboxStore {
+  const key = outboxKey(userId);
+  return {
+    read: async () => (await get<Pending[]>(key)) ?? [],
+    write: items => set(key, items),
+  };
+}
+
+export async function temPendencias(userId: string) {
+  return (await storeFor(userId).read()).length > 0;
+}
 
 const AVISO = "zerup:fila";
 
 /** Guarda uma despesa para enviar quando a conexão voltar. */
-export async function guardarParaDepois(body: ExpenseInput): Promise<void> {
-  await enqueue(store, body);
+export async function guardarParaDepois(userId:string, body: ExpenseInput): Promise<void> {
+  await enqueue(storeFor(userId), body);
   window.dispatchEvent(new Event(AVISO));
 }
 
-async function enviar(body: ExpenseInput): Promise<SendResult> {
+async function enviar(userId:string, body: ExpenseInput): Promise<SendResult> {
   try {
-    await api("/expenses", { body });
+    await api("/expenses", { body, account: userId });
     return "sent";
   } catch (err) {
-    if (err instanceof ApiError && (err.code === "network" || err.status >= 500 || err.status === 401)) return "offline";
+    if (err instanceof ApiError && (err.code === "network" || err.status >= 500 || err.status === 401 || err.status === 412)) return "offline";
     return "rejected";
   }
 }
@@ -84,7 +100,7 @@ async function enviar(body: ExpenseInput): Promise<SendResult> {
  * Mantém a fila andando: tenta enviar ao abrir o app, quando a conexão volta e
  * de tempos em tempos. Devolve quantas despesas ainda esperam.
  */
-export function useOutbox(): number {
+export function useOutbox(userId: string): number {
   const [pendentes, setPendentes] = useState(0);
   const enviando = useRef(false);
   const refresh = useRefreshLedger();
@@ -97,12 +113,15 @@ export function useOutbox(): number {
     enviando.current = true;
     try {
       await rodar();
+    } catch {
+      avisar(tr("Não foi possível acessar a fila local.", "Cannot access the local queue."), { erro:true });
     } finally {
       enviando.current = false;
     }
-  }, []);
+  }, [userId]);
 
   const rodar = useCallback(async () => {
+    const store = storeFor(userId);
     const antes = (await store.read()).length;
     if (antes === 0) {
       setPendentes(0);
@@ -112,7 +131,7 @@ export function useOutbox(): number {
       setPendentes(antes);
       return;
     }
-    const r = await flush(store, enviar);
+    const r = await flush(store, body => enviar(userId, body));
     setPendentes(r.left);
     if (r.sent > 0) {
       avisar(t.offline.enviadas(r.sent));
@@ -154,4 +173,9 @@ export function useSemRede(): boolean {
     };
   }, []);
   return semRede;
+}
+
+export async function esquecerConta(id:string) {
+  await Promise.all([del(CACHE_KEY+id),del(outboxKey(id))]);
+  await limparCacheLeitura();
 }

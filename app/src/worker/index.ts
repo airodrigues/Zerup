@@ -1,4 +1,10 @@
-import { adminRoutes } from "./routes/admin";
+import { privacy } from "./routes/privacy";
+import { ops } from "./routes/ops";
+import { emailCodes, counters, guestLinks } from "./db/schema";
+import { lt } from "drizzle-orm";
+import { guestRoutes } from "./routes/guests";
+import { access } from "./routes/access";
+import { google } from "./routes/google";
 import { avatarRoutes } from "./routes/avatars";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -37,7 +43,10 @@ api.get("/health", async (c) => {
 });
 
 api.route("/setup", setupRoutes);
-api.route("/admin", adminRoutes);
+api.route("/privacy", privacy);
+api.route("/ops", ops);
+api.route("/access", access);
+api.route("/google", google);
 api.route("/auth", authRoutes);
 api.route("/passkeys", passkeyRoutes);
 api.route("/avatars", avatarRoutes);
@@ -49,6 +58,7 @@ api.route("/expenses", expenseRoutes);
 api.route("/payments", paymentRoutes);
 api.route("/", balanceRoutes);
 api.route("/", collabRoutes);
+api.route("/guest", guestRoutes);
 api.route("/live", liveRoutes);
 api.route("/push", pushRoutes);
 api.route("/", extraRoutes);
@@ -86,6 +96,12 @@ export default {
   fetch: app.fetch,
   /** Cron diário: gera as ocorrências vencidas das despesas recorrentes. */
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    const db = getDb(env);
+    ctx.waitUntil(db.batch([
+      db.delete(emailCodes).where(lt(emailCodes.expiresAt,Date.now())),
+      db.delete(counters).where(lt(counters.expiresAt,Date.now())),
+      db.delete(guestLinks).where(lt(guestLinks.expiresAt,Date.now())),
+    ]));
     ctx.waitUntil(runRecurrences(env, todayInBrazil()));
   },
 } satisfies ExportedHandler<Env>;

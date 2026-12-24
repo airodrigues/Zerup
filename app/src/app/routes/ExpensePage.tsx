@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { ArrowLeft, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -43,7 +44,7 @@ export function ExpensePage({ me }: { me: Me }) {
   const { expense: e, people } = query.data;
   const nomes = new Map(people.map((p) => [p.id, p]));
   const nome = (uid: string) => (uid === me.id ? t.despesa.voce : (nomes.get(uid)?.name ?? "?"));
-  const grupo = e.groupId ? (groups.data?.groups.find((g) => g.id === e.groupId) ?? groups.data?.deleted.find((g) => g.id === e.groupId) ?? groups.data?.observing?.find((g) => g.id === e.groupId)) : null;
+  const grupo = e.groupId ? (groups.data?.groups.find((g) => g.id === e.groupId) ?? groups.data?.deleted.find((g) => g.id === e.groupId)) : null;
   const dinheiro = (n: number) => formatMoney(n, e.currencyCode);
   const erro = (err: unknown) => avisar(mensagemDe(err), { erro: true });
 
@@ -65,7 +66,7 @@ export function ExpensePage({ me }: { me: Me }) {
             {t.despesa.editar.replace(" despesa", "")}
           </Link>
         )}
-        {!e.deletedAt && (
+        {!e.deletedAt && (!e.isPayment || e.createdBy === me.id) && (
           <Button
             variante="quieto"
             pequeno
@@ -78,7 +79,7 @@ export function ExpensePage({ me }: { me: Me }) {
         )}
       </div>
 
-      {e.deletedAt && (
+      {e.deletedAt && (!e.isPayment || e.createdBy === me.id) && (
         <div className="faixa">
           <span>{t.despesa.excluidaAviso}</span>
           <Button
@@ -95,7 +96,7 @@ export function ExpensePage({ me }: { me: Me }) {
         <div style={{ display: "flex", alignItems: "center", gap: "var(--e3)" }}>
           <CategoryIcon categoryId={e.categoryId} acerto={e.isPayment} />
           <div>
-            <h1 style={{ fontSize: "1.5rem" }}>{e.isPayment ? t.acerto.linha(nome(pagador), nome(recebedor).toLowerCase() === "você" ? "você" : nome(recebedor)) : e.description}</h1>
+            <h1 style={{ fontSize: "1.5rem" }}>{e.isPayment ? t.acerto.linha(nome(pagador), nome(recebedor).toLowerCase() === tr("você", "you") ? tr("você", "you") : nome(recebedor)) : e.description}</h1>
             <p className="texto-2 pequeno">
               {e.isPayment ? "" : `${categoryOf(e.categoryId).name}, `}
               {dataLonga(e.date)}
@@ -208,8 +209,12 @@ export function ExpensePage({ me }: { me: Me }) {
         </div>
       )}
 
-      {!e.isPayment && <Receipt expenseId={e.id} temRecibo={e.hasReceipt} versao={e.updatedAt} bloqueado={e.deletedAt !== null} />}
+      {!e.isPayment && (e.createdBy === me.id || e.shares.some(s => s.userId === me.id)) && <Receipt expenseId={e.id} temRecibo={e.hasReceipt} versao={e.updatedAt} bloqueado={e.deletedAt !== null} />}
 
+      {!!query.data.history?.length && <details className="pagina__bloco">
+        <summary>{tr("Histórico de correções (", "Edit history (")}{query.data.history.length})</summary>
+        {query.data.history.map(h => <p key={h.version}>{h.name} · {instante(h.at)} {tr("· Antes da correção,", "· Previously,")} {h.previous.description} {tr("em", "on")} {h.previous.date} {tr("por", "by")} {formatMoney(h.previous.costMinor, h.previous.currency)}</p>)}
+      </details>}
       <Comments expenseId={e.id} me={me.id} />
     </>
   );

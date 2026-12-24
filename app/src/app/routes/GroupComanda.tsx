@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { ChartColumn, ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -6,7 +7,6 @@ import type { ExpenseList, GroupDetail, Me } from "../../shared/schemas";
 import { primeiroNome } from "../format";
 import { useGroupTotals } from "../queries";
 import { Avatar } from "../ui/bits";
-import { Button } from "../ui/Button";
 
 export const corPessoa = (indice: number) => `var(--p${indice % 6})`;
 
@@ -15,13 +15,12 @@ export const corPessoa = (indice: number) => `var(--p${indice % 6})`;
  * resumo do total, link direto para os gráficos da viagem, barra de quanto cada um pagou,
  * picote lateral e saldo pessoal com atalho para acertos/saldos.
  */
-export function GroupComandaCard({ group, list, me, members, openSaldo, onJoin }: {
+export function GroupComandaCard({ group, list, me, members, openSaldo }: {
   group: GroupDetail;
   list: ExpenseList;
   me: Me;
   members: () => void;
   openSaldo: () => void;
-  onJoin: () => void;
 }) {
   const [selected, setSelected] = useState("");
   const all = useGroupTotals(group.id, list.truncated);
@@ -54,13 +53,13 @@ export function GroupComandaCard({ group, list, me, members, openSaldo, onJoin }
       }
     }
 
-    const nameMap = new Map(group.members.map((m) => [m.id, m.id === me.id ? "Você" : primeiroNome(m.name)]));
+    const nameMap = new Map(group.members.map((m) => [m.id, m.id === me.id ? tr("Você", "You") : primeiroNome(m.name)]));
     for (const p of list.people) {
-      if (!nameMap.has(p.id)) nameMap.set(p.id, p.id === me.id ? "Você" : primeiroNome(p.name));
+      if (!nameMap.has(p.id)) nameMap.set(p.id, p.id === me.id ? tr("Você", "You") : primeiroNome(p.name));
     }
 
     const sorted = [...map.entries()]
-      .map(([id, paidMinor]) => ({ id, name: nameMap.get(id) ?? "Participante", paidMinor }))
+      .map(([id, paidMinor]) => ({ id, name: nameMap.get(id) ?? tr("Participante", "Participant"), paidMinor }))
       .sort((a, b) => b.paidMinor - a.paidMinor || (a.id === me.id ? -1 : b.id === me.id ? 1 : a.name.localeCompare(b.name)));
 
     // Em grupos grandes, agrupa os menores para manter a legenda limpa
@@ -69,7 +68,7 @@ export function GroupComandaCard({ group, list, me, members, openSaldo, onJoin }
           ...sorted.slice(0, 5),
           {
             id: "_outros",
-            name: "Outros",
+            name: tr("Outros", "Others"),
             paidMinor: sorted.slice(5).reduce((acc, x) => acc + x.paidMinor, 0),
           },
         ]
@@ -78,23 +77,21 @@ export function GroupComandaCard({ group, list, me, members, openSaldo, onJoin }
     return { total: sum, paidEntries: visible };
   }, [all.data, currency, group.members, list.expenses, list.people, list.truncated, me.id]);
 
-  const title = group.groupType === "trip" ? "Total da viagem" : "Total do grupo";
+  const title = group.groupType === "trip" ? tr("Total da viagem", "Trip total") : tr("Total do grupo", "Group total");
   const amount = list.truncated && !all.data ? null : total;
-  const value = amount == null ? (all.isError ? "Indisponível" : "…") : formatMoney(amount, currency);
+  const value = amount == null ? (all.isError ? tr("Indisponível", "Unavailable") : "…") : formatMoney(amount, currency);
   const parts = value.split(/\s/);
   const rows = group.myBalances.length ? group.myBalances : [{ amountMinor: 0, currency: "" }];
   const meusAcertos = group.debts.filter((d) => d.from === me.id || d.to === me.id).length;
-  const pillLabel = meusAcertos > 0
-    ? (meusAcertos === 1 ? "1 acerto" : `${meusAcertos} acertos`)
-    : "Ver saldos";
+  const pillLabel = meusAcertos > 0 ? tr("Ver acertos", "View payments") : tr("Ver saldos", "View balances");
 
   return (
-    <section className="comanda-resumo" aria-label="Comanda do grupo">
+    <section className="comanda-resumo" aria-label={tr("Comanda do grupo", "Group bill")}>
       <div className="comanda-resumo__topo">
         <span className="comanda-resumo__rotulo">Comanda</span>
         <Link className="comanda-resumo__link" to={`/grupos/${group.id}/totais`}>
           <ChartColumn size={15} aria-hidden="true" />
-          Gráficos
+          {tr("Gráficos", "Charts")}
           <ChevronRight size={15} aria-hidden="true" />
         </Link>
       </div>
@@ -150,18 +147,12 @@ export function GroupComandaCard({ group, list, me, members, openSaldo, onJoin }
 
       <div className="comanda-picote" aria-hidden="true" />
 
-      {group.observer ? (
-        <div className="admin-grupo" style={{ marginBlock: 0 }}>
-          <div><strong>Administrador</strong><small>Fora do rateio</small></div>
-          <Button pequeno variante="contorno" onClick={onJoin}>Entrar no grupo</Button>
-        </div>
-      ) : (
         <button type="button" className="comanda-saldo" onClick={openSaldo}>
           <div className="comanda-saldo__lista">
             {rows.map(({ amountMinor, currency: cur }) => (
               <div key={cur || "zero"}>
                 <span className="comanda-saldo__rotulo">
-                  {amountMinor > 0 ? "Você recebe" : amountMinor < 0 ? "Você paga" : "Em dia"}
+                  {amountMinor > 0 ? tr("Você recebe", "You receive") : amountMinor < 0 ? tr("Você paga", "You owe") : tr("Em dia", "Settled")}
                 </span>
                 <strong
                   className={
@@ -172,7 +163,7 @@ export function GroupComandaCard({ group, list, me, members, openSaldo, onJoin }
                         : "comanda-saldo__valor comanda-saldo__valor--neutro"
                   }
                 >
-                  {cur ? formatMoney(Math.abs(amountMinor), cur) : "Tudo certo"}
+                  {cur ? formatMoney(Math.abs(amountMinor), cur) : tr("Tudo certo", "All settled")}
                 </strong>
               </div>
             ))}
@@ -182,7 +173,6 @@ export function GroupComandaCard({ group, list, me, members, openSaldo, onJoin }
             <ChevronRight size={14} aria-hidden="true" />
           </span>
         </button>
-      )}
     </section>
   );
 }

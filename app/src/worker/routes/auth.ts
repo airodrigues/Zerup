@@ -9,16 +9,17 @@ import { fail, readBody, type AppEnv } from "../lib/http";
 import { reserveAttempt } from "../auth/attempts";
 import { toMe } from "../lib/people";
 
-const BAD_CREDENTIALS = "Confira o celular e a senha ou o PIN.";
+const BAD_CREDENTIALS = "Confira o e-mail ou celular e a senha ou o PIN.";
 
 export const authRoutes = new Hono<AppEnv>();
 
 authRoutes.post("/login", async (c) => {
   const body = await readBody(c, loginSchema);
   const phone = normalizePhone(body.phone);
-  const user = phone ? (await c.var.db.select().from(users).where(eq(users.phone, phone)).limit(1))[0] : undefined;
+  const match = body.phone.includes("@") ? eq(users.email,body.phone.toLowerCase()) : phone ? eq(users.phone,phone) : null;
+  const user = match ? (await c.var.db.select().from(users).where(match).limit(1))[0] : undefined;
 
-  if (!user || !user.passwordHash || !user.passwordSalt || !user.passwordIters) {
+  if (!user?.accountId || !user.passwordHash || !user.passwordSalt || !user.passwordIters) {
     // Gasta o mesmo que uma verificação real, para o tempo de resposta não revelar se o número existe.
     await hashPassword(body.password, itersFromEnv(c.env));
     fail("unauthorized", BAD_CREDENTIALS);

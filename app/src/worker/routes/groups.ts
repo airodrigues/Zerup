@@ -12,12 +12,12 @@ import {
 } from "../../shared/schemas";
 import { personalMessage, whatsappLink } from "../../shared/invite-text";
 import { normalizePhone } from "../../shared/phone";
-import { addPersonFor, checkIssuer, issueAccessLink } from "./people";
+import { addPersonFor, issueAccessLink } from "./people";
 import { splitUserIds, type SplitInput } from "../../shared/split";
 import { parseWhatsappGroupLink } from "../../shared/whatsapp";
 import { requireUser } from "../auth/middleware";
-import { expenses, friendships, groupMembers, groups, invites, shares, users, type GroupRow, type UserRow } from "../db/schema";
-import { canAdminGroups, fail, readBody, type AppEnv, type Ctx } from "../lib/http";
+import { expenses, departures, accessRequests, groupMembers, groups, invites, shares, users, type GroupRow, type UserRow } from "../db/schema";
+import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { recordActivity } from "../lib/activity";
 import { pushCtx, pushActivity } from "../lib/push";
 import { linkToken, newId, now } from "../lib/ids";
@@ -33,7 +33,7 @@ import {
   rowsOfGroup,
   toMoney,
 } from "../lib/ledger";
-import { areFriends, orderedPair } from "../lib/people";
+import { areFriends } from "../lib/people";
 
 export const groupRoutes = new Hono<AppEnv>();
 groupRoutes.use(requireUser);
@@ -51,32 +51,22 @@ function summary(g: GroupRow, memberCount: number, memberNames: string[], myBala
   };
 }
 
-/** O acesso administrativo é independente da participação no rateio. */
+/** Somente membros acessam o grupo. */
 async function loadGroup(c: Ctx, opts: { allowDeleted?: boolean } = {}): Promise<GroupRow> {
   const id = c.req.param("id") ?? "";
   const g = (await c.var.db.select().from(groups).where(eq(groups.id, id)).limit(1))[0];
-  if (!g || (!canAdminGroups(c) && !(await isMember(c.var.db, id, c.var.user.id)))) fail("not_found", "Grupo não encontrado.");
+  if (!g || (!(await isMember(c.var.db, id, c.var.user.id)))) fail("not_found", "Grupo não encontrado.");
   if (g.deletedAt !== null && !opts.allowDeleted) fail("gone", "Este grupo foi excluído.");
   return g;
 }
 
-/** Quem divide grupo vira amigo: é assim que o saldo entre os dois aparece na lista de amigos. */
-function friendshipInserts(c: Ctx, newcomer: string, others: string[]) {
-  const t = now();
-  return others
-    .filter((o) => o !== newcomer)
-    .map((o) =>
-      c.var.db
-        .insert(friendships)
-        .values({ id: newId(), ...orderedPair(newcomer, o), createdAt: t })
-        .onConflictDoNothing(),
-    );
+function requireCreator(c: Ctx, group: GroupRow) {
+  if (group.createdBy !== c.var.user.id) fail("forbidden", "Só quem criou o grupo pode fazer isso.");
 }
 
 async function detail(c: Ctx, g: GroupRow, rowsForClosing?: Awaited<ReturnType<typeof rowsOfGroup>>): Promise<GroupDetail> {
   const db = c.var.db;
   const ids = await memberIds(db, g.id);
-  const observer = !ids.includes(c.var.user.id);
   const rows = rowsForClosing ?? (g.deletedAt === null ? await rowsOfGroup(db, g.id) : []);
   const debts = groupDebts(rows, g.simplifyByDefault);
   const nets = netsByUser(rows);
@@ -90,6 +80,10 @@ async function detail(c: Ctx, g: GroupRow, rowsForClosing?: Awaited<ReturnType<t
   }
   const pending = await db.select({ id: invites.userId }).from(invites)
     .where(and(eq(invites.groupId, g.id), isNull(invites.usedAt), gt(invites.expiresAt, now())));
+  const validInvites = db.select({id: invites.id}).from(invites).where(and(eq(invites.groupId,g.id),isNull(invites.usedAt),gt(invites.expiresAt,now())));
+  const requests = g.createdBy === c.var.user.id ? await db.select({ id: accessRequests.id, name: users.name, participant: accessRequests.participant })
+    .from(accessRequests).innerJoin(users, eq(users.id, accessRequests.requester))
+    .where(and(eq(accessRequests.groupId, g.id), gt(accessRequests.expiresAt, now()), or(eq(accessRequests.code,g.inviteCode ?? ""), inArray(accessRequests.inviteId, validInvites)))) : [];
   const outros = people
     .filter((p) => ids.includes(p.id) && p.id !== c.var.user.id)
     .map((p) => p.name)
@@ -97,9 +91,9 @@ async function detail(c: Ctx, g: GroupRow, rowsForClosing?: Awaited<ReturnType<t
   return {
     ...summary(g, ids.length, outros, toMoney(nets.get(c.var.user.id) ?? new Map())),
     closedAt: g.closedAt,
-    observer,
+    creatorId: g.createdBy, autoJoin: g.autoJoin, requests,
     hasPending: debts.length > 0,
-    canClose: g.createdBy === c.var.user.id || c.var.user.isOwner,
+    canClose: g.createdBy === c.var.user.id,
     hasActivity: rows.length > 0,
     pendingInviteIds: pending.map((row) => row.id),
     simplifyByDefault: g.simplifyByDefault,
@@ -110,12 +104,12 @@ async function detail(c: Ctx, g: GroupRow, rowsForClosing?: Awaited<ReturnType<t
       updatedAt: g.whiteboardUpdatedAt,
       updatedByName: people.find((p) => p.id === g.whiteboardUpdatedBy)?.name ?? null,
     },
-    inviteCode: g.inviteCode,
+    inviteCode: g.createdBy === c.var.user.id && (g.inviteExpiresAt ?? 0) > now() ? g.inviteCode : null,
     defaultSplit,
     members: people.filter((p) => ids.includes(p.id)).map((p) => ({
       ...p, balances: toMoney(nets.get(p.id) ?? new Map()), hasActivity: involved.has(p.id),
     })),
-    debts: c.var.user.isOwner ? debts : debts.filter(d => d.from === c.var.user.id || d.to === c.var.user.id),
+    debts: debts.filter(d => d.from === c.var.user.id || d.to === c.var.user.id || (g.createdBy === c.var.user.id && people.some(p => (p.id === d.from || p.id === d.to) && p.registrationStatus !== "confirmed"))),
   };
 }
 
@@ -126,9 +120,9 @@ groupRoutes.get("/", async (c) => {
     .select({ group: groups, member: groupMembers.userId })
     .from(groups)
     .leftJoin(groupMembers, and(eq(groupMembers.groupId, groups.id), eq(groupMembers.userId, me)))
-    .where(canAdminGroups(c) ? undefined : eq(groupMembers.userId, me))
+    .where(eq(groupMembers.userId, me))
     .orderBy(desc(groups.updatedAt));
-  // A lista da administração pode ultrapassar o limite de parâmetros do D1.
+  // A lista de grupos pode ultrapassar o limite de parâmetros do D1.
   const counts = new Map<string, number>();
   const names = new Map<string, string[]>();
   for (let i = 0; i < rows.length; i += 90) {
@@ -148,8 +142,7 @@ groupRoutes.get("/", async (c) => {
 
   const toSummary = (r: typeof rows[number]) => summary(r.group, counts.get(r.group.id) ?? 0, names.get(r.group.id) ?? [], toMoney(myNets.get(r.group.id) ?? new Map()));
   const all = rows.filter(r => r.member).map(toSummary);
-  const observing = rows.filter(r => !r.member).map(toSummary);
-  return c.json({ observing, groups: all.filter((g) => g.deletedAt === null), deleted: all.filter((g) => g.deletedAt !== null) });
+  return c.json({ groups: all.filter((g) => g.deletedAt === null), deleted: all.filter((g) => g.deletedAt !== null) });
 });
 
 groupRoutes.post("/", async (c) => {
@@ -163,18 +156,10 @@ groupRoutes.post("/", async (c) => {
   const t = now();
   const id = newId();
   const members = [me, ...others];
-  const pairs: { a: string; b: string }[] = [];
-  for (let i = 0; i < members.length; i++) for (let j = i + 1; j < members.length; j++) pairs.push({ a: members[i]!, b: members[j]! });
 
   await db.batch([
     db.insert(groups).values({ id, name: body.name, groupType: body.groupType, simplifyByDefault: true, createdBy: me, createdAt: t, updatedAt: t }),
     ...members.map((userId) => db.insert(groupMembers).values({ groupId: id, userId, addedBy: me, createdAt: t })),
-    ...pairs.map((p) =>
-      db
-        .insert(friendships)
-        .values({ id: newId(), ...orderedPair(p.a, p.b), createdAt: t })
-        .onConflictDoNothing(),
-    ),
   ]);
   const created = (await db.select().from(groups).where(eq(groups.id, id)))[0]!;
   await recordActivity(db, { actorId: me, kind: "group_created", recipients: members, groupId: id, data: { groupName: body.name } }, pushCtx(c));
@@ -188,6 +173,7 @@ groupRoutes.get("/:id", async (c) => {
 
 groupRoutes.patch("/:id", async (c) => {
   const g = await loadGroup(c);
+  requireCreator(c, g);
   const body = await readBody(c, updateGroupSchema);
   if (g.closedAt !== null && body.simplifyByDefault !== undefined && body.simplifyByDefault !== g.simplifyByDefault) fail("conflict", "Reabra a conta para mudar os acertos.");
   let whatsappUrl: string | null | undefined = undefined;
@@ -223,9 +209,9 @@ groupRoutes.patch("/:id", async (c) => {
 
 groupRoutes.post("/:id/members", async (c) => {
   const g = await loadGroup(c);
+  requireCreator(c, g);
   const body = await readBody(c, addMemberSchema);
-  const joining = body.personId === c.var.user.id && canAdminGroups(c);
-  await includeMember(c, g, joining ? c.var.user : await groupFriend(c, body.personId));
+  await includeMember(c, g, await groupFriend(c, body.personId));
   return c.json({ group: await detail(c, g) });
 });
 
@@ -240,13 +226,15 @@ async function groupFriend(c: Ctx, personId: string) {
 async function includeMember(c: Ctx, g: GroupRow, target: UserRow) {
   const db = c.var.db;
   const me = c.var.user.id;
+  if(target.erasedAt) fail("invalid","Conta excluída.");
   const current = await memberIds(db, g.id);
   if (!current.includes(target.id)) {
     const t = now();
     await db.batch([
+      db.delete(accessRequests).where(and(eq(accessRequests.groupId,g.id),eq(accessRequests.requester,target.id))),
+      db.delete(departures).where(and(eq(departures.groupId,g.id), eq(departures.userId,target.id))),
       db.insert(groupMembers).values({ groupId: g.id, userId: target.id, addedBy: me, createdAt: t }),
       db.update(groups).set({ updatedAt: t }).where(eq(groups.id, g.id)),
-      ...friendshipInserts(c, target.id, current),
     ]);
     await recordActivity(db, {
       actorId: me,
@@ -260,24 +248,24 @@ async function includeMember(c: Ctx, g: GroupRow, target: UserRow) {
 
 groupRoutes.post("/:id/personal-invites", async (c) => {
   const g = await loadGroup(c);
+  requireCreator(c, g);
   const body = await readBody(c, personalInviteSchema);
-  if ("phone" in body && !normalizePhone(body.phone)) fail("invalid", "Informe um celular válido.");
+  if ("phone" in body && body.phone && !normalizePhone(body.phone)) fail("invalid", "Informe um celular válido.");
   const id = "personId" in body ? body.personId : (await addPersonFor(c, body)).person.id;
-  const target = canAdminGroups(c) && await isMember(c.var.db, g.id, id)
+  const target = await isMember(c.var.db, g.id, id)
     ? (await c.var.db.select().from(users).where(eq(users.id, id)))[0]
     : await groupFriend(c, id);
-  if (!target || target.id === c.var.user.id || !target.phone) fail("invalid", "Informe o celular desta pessoa para enviar o convite.");
+  if (!target || target.id === c.var.user.id) fail("invalid", "Informe o celular desta pessoa para enviar o convite.");
   const first = target.registrationStatus !== "confirmed";
-  if (first) checkIssuer(c, target);
   await includeMember(c, g, target);
   // O cadastro já ativo só recebe o endereço do grupo, sem credencial de acesso.
   const url = first ? await issueAccessLink(c, target, "invite", g.id)
     : new URL("/grupos/" + g.id, c.req.url).href;
   const result: PersonalInvite = {
-    person: { id, name: target.name, phone: target.phone, registrationStatus: first ? "invited" : "confirmed" },
+    person: { id, name: target.name, phone: null, registrationStatus: first ? "invited" : "confirmed" },
     kind: first ? "invite" : "member",
     url,
-    whatsappUrl: whatsappLink(target.phone, personalMessage(c.var.user.name, g.name, url, first)),
+    whatsappUrl: whatsappLink(target.createdBy === c.var.user.id && target.registrationStatus !== "confirmed" ? target.phone ?? "" : "", personalMessage(c.var.user.name, g.name, url, first)),
   };
   c.header("Cache-Control", "no-store");
   return c.json(result);
@@ -285,15 +273,17 @@ groupRoutes.post("/:id/personal-invites", async (c) => {
 
 groupRoutes.delete("/:id/personal-invites/:personId", async (c) => {
   const g = await loadGroup(c);
+  requireCreator(c, g);
   const db = c.var.db;
   const id = c.req.param("personId");
   const t = now();
   // Revogar mantém a participação e as despesas já lançadas.
   const revoked = await db.update(invites).set({ usedAt: t }).where(and(
     eq(invites.groupId, g.id), eq(invites.userId, id), eq(invites.kind, "invite"),
-    c.var.user.isOwner ? undefined : eq(invites.createdBy, c.var.user.id),
+    eq(invites.createdBy, c.var.user.id),
     isNull(invites.usedAt), gt(invites.expiresAt, t),
   )).returning({ id: invites.id });
+  if (revoked.length) await db.delete(accessRequests).where(and(eq(accessRequests.groupId,g.id),eq(accessRequests.participant,id)));
   if (!revoked.length) fail("not_found", "Você não tem um convite ativo para essa pessoa neste grupo.");
   await db.update(users).set({ registrationStatus: "dummy", updatedAt: t })
     .where(and(eq(users.id, id), eq(users.registrationStatus, "invited"),
@@ -316,6 +306,8 @@ groupRoutes.delete("/:id/members/:userId", async (c) => {
   const g = await loadGroup(c);
   const db = c.var.db;
   const userId = c.req.param("userId");
+  if (userId !== c.var.user.id) requireCreator(c, g);
+  if (userId === g.createdBy) fail("conflict", "Transfira o grupo antes de sair.");
   if (!(await isMember(db, g.id, userId))) fail("not_found", "Esta pessoa não está no grupo.");
   const t = now();
   const member = and(eq(groupMembers.groupId, g.id), eq(groupMembers.userId, userId));
@@ -327,7 +319,7 @@ groupRoutes.delete("/:id/members/:userId", async (c) => {
   // Conferir na própria gravação, inclusive se outro participante acabou de lançar uma despesa.
   const removed = notExists(db.select({ id: groupMembers.userId }).from(groupMembers).where(member));
   const [left, updated] = await db.batch([
-    db.delete(groupMembers).where(and(member, exists(others), notExists(activity),
+    db.delete(groupMembers).where(and(member, exists(others), userId === c.var.user.id ? undefined : notExists(activity),
       exists(db.select({ id: groups.id }).from(groups).where(and(eq(groups.id, g.id), isNull(groups.deletedAt)))),
     )).returning({ id: groupMembers.userId }),
     db.update(groups).set({
@@ -337,6 +329,10 @@ groupRoutes.delete("/:id/members/:userId", async (c) => {
     db.update(invites).set({ usedAt: t }).where(and(removed, eq(invites.groupId, g.id), isNull(invites.usedAt),
       or(eq(invites.userId, userId), eq(invites.createdBy, userId)))),
     syncInvitedPeople(c, g.id, t),
+    db.insert(departures).select(db.select({ groupId: sql<string>`${g.id}`.as("gid"), userId: sql<string>`${userId}`.as("uid"), leftAt:sql<number>`${t}`.as("at") }).from(users)
+      .where(and(eq(users.id,userId),removed,exists(activity)))).onConflictDoNothing(),
+    db.update(expenses).set({nextRepeatDate:null,repeatInterval:"never"})
+      .where(and(removed,eq(expenses.groupId,g.id),inArray(expenses.id,activity))),
   ]);
   if (!left.length) {
     if (!(await others.limit(1)).length) fail("conflict", "Só você está no grupo. Se ele estiver sem lançamentos, use Excluir grupo.");
@@ -348,6 +344,7 @@ groupRoutes.delete("/:id/members/:userId", async (c) => {
 
 groupRoutes.delete("/:id", async (c) => {
   const g = await loadGroup(c);
+  requireCreator(c, g);
   const t = now();
   const db = c.var.db;
   const activity = db.select({ id: expenses.id }).from(expenses)
@@ -367,6 +364,7 @@ groupRoutes.delete("/:id", async (c) => {
 
 groupRoutes.post("/:id/restore", async (c) => {
   const g = await loadGroup(c, { allowDeleted: true });
+  requireCreator(c, g);
   const updated = await c.var.db
     .update(groups)
     .set({ deletedAt: null, deletedBy: null, updatedAt: now(), version: sql`${groups.version} + 1` })
@@ -410,9 +408,11 @@ groupRoutes.put("/:id/notes", async (c) => {
 
 groupRoutes.post("/:id/invite-link", async (c) => {
   const g = await loadGroup(c);
+  requireCreator(c, g);
+  await c.var.db.delete(accessRequests).where(and(eq(accessRequests.groupId, g.id), isNull(accessRequests.participant)));
   const updated = await c.var.db
     .update(groups)
-    .set({ inviteCode: linkToken(12) })
+    .set({ inviteCode: linkToken(24), inviteExpiresAt: now() + 7 * 86400000, autoJoin: c.req.query("auto") === "1" })
     .where(eq(groups.id, g.id))
     .returning();
   return c.json({ group: await detail(c, updated[0]!) });
@@ -420,7 +420,9 @@ groupRoutes.post("/:id/invite-link", async (c) => {
 
 groupRoutes.delete("/:id/invite-link", async (c) => {
   const g = await loadGroup(c);
-  const updated = await c.var.db.update(groups).set({ inviteCode: null }).where(eq(groups.id, g.id)).returning();
+  requireCreator(c, g);
+  await c.var.db.delete(accessRequests).where(and(eq(accessRequests.groupId, g.id), isNull(accessRequests.participant)));
+  const updated = await c.var.db.update(groups).set({ inviteCode: null, inviteExpiresAt: null, autoJoin: false }).where(eq(groups.id, g.id)).returning();
   return c.json({ group: await detail(c, updated[0]!) });
 });
 
@@ -443,7 +445,7 @@ groupRoutes.post("/:id/pix", async (c) => {
 groupRoutes.post("/:id/closing", async (c) => {
   const g = await loadGroup(c);
   const actor = c.var.user;
-  if (g.createdBy !== actor.id && !actor.isOwner) fail("forbidden", "Só quem criou o grupo ou administra o Zerup pode fazer isso.");
+  requireCreator(c, g);
   const body = await readBody(c, z.object({
     close: z.boolean(), version: z.number().int(), debts: z.array(z.object({
       from: z.string(), to: z.string(), amount: z.number().int(), currency: z.string(),
@@ -488,4 +490,71 @@ groupRoutes.post("/:id/closing", async (c) => {
     else await send;
   }
   return c.json({ group: await detail(c, await loadGroup(c)) });
+});
+
+groupRoutes.post("/:id/transfer", async c => {
+  const g = await loadGroup(c);
+  requireCreator(c, g);
+  const { userId } = await readBody(c, z.object({ userId: z.string() }));
+  const db = c.var.db;
+  const valid = db.select({ id: users.id }).from(users)
+    .innerJoin(groupMembers, eq(users.id, groupMembers.userId))
+    .where(and(eq(users.id, userId), eq(groupMembers.groupId, g.id), isNull(users.erasedAt), eq(users.registrationStatus, "confirmed")));
+  const [changed] = await db.update(groups).set({
+    createdBy: userId, inviteCode: null, inviteExpiresAt: null, autoJoin: false,
+    version: g.version + 1, updatedAt: now(),
+  }).where(and(eq(groups.id,g.id),eq(groups.createdBy,c.var.user.id),eq(groups.version,g.version),exists(valid))).returning();
+  if (!changed) fail("conflict", "Escolha um participante com conta ativa.");
+  await db.delete(accessRequests).where(eq(accessRequests.groupId,g.id));
+  await db.update(invites).set({ usedAt: now() }).where(and(eq(invites.groupId,g.id),isNull(invites.usedAt)));
+  return c.json({ ok:true });
+});
+
+groupRoutes.post("/:id/requests/:requestId", async c => {
+  const g = await loadGroup(c);
+  requireCreator(c, g);
+  const { approve } = await readBody(c, z.object({ approve: z.boolean() }));
+  const db = c.var.db;
+  const match = and(eq(accessRequests.id,c.req.param("requestId")),eq(accessRequests.groupId,g.id));
+  const [request] = await db.select().from(accessRequests).where(match);
+  if (!request) fail("not_found", "Pedido indisponível.");
+  if (!approve) {
+    if (request.inviteId) await db.update(invites).set({usedAt:now()}).where(eq(invites.id,request.inviteId));
+    await db.delete(accessRequests).where(match);
+    return c.json({ ok: true });
+  }
+  const t = now();
+  const { requester, participant, inviteId } = request;
+  if (request.expiresAt <= t || await isMember(db,g.id,requester))
+    fail("conflict", "Pedido vencido ou pessoa já incluída.");
+  const d1 = c.env.DB;
+  // A mesma condição protege a entrada e a eventual transferência do histórico.
+  const guard = `EXISTS (SELECT 1 FROM access_requests a JOIN groups g ON g.id=a.group_id
+    WHERE a.id=?1 AND a.group_id=?2 AND a.requester=?3 AND g.created_by=?4 AND g.deleted_at IS NULL
+    AND a.expires_at>?5 AND ((a.code IS NOT NULL AND a.code=g.invite_code) OR EXISTS (
+      SELECT 1 FROM invites i JOIN users u ON u.id=i.user_id JOIN group_members m ON m.user_id=u.id
+      WHERE i.id=a.invite_id AND i.group_id=g.id AND i.user_id=a.participant AND m.group_id=g.id
+      AND i.used_at IS NULL AND i.expires_at>?5 AND u.account_id IS NULL)))`;
+  const args = [request.id, g.id, requester, c.var.user.id, t];
+  if (participant && (await db.select().from(departures).where(and(eq(departures.groupId,g.id),eq(departures.userId,requester)))).length) fail("conflict","Esta conta já possui histórico no grupo.");
+  const statements = [
+    d1.prepare("INSERT INTO group_members(group_id,user_id,added_by,created_at) SELECT ?2,?3,?4,?5 WHERE "+guard).bind(...args),
+    d1.prepare("DELETE FROM departures WHERE group_id=?2 AND user_id=?3 AND "+guard).bind(...args),
+  ];
+  if (participant && inviteId) {
+    // O contato pode ser usado em outros grupos. Só o grupo deste convite muda.
+    statements.push(
+      d1.prepare("UPDATE expenses SET split_input=replace(split_input,?6,?3),version=version+1 WHERE group_id=?2 AND id IN (SELECT expense_id FROM shares WHERE user_id=?6) AND "+guard).bind(...args,participant),
+      d1.prepare("UPDATE shares SET user_id=?3 WHERE user_id=?6 AND expense_id IN (SELECT id FROM expenses WHERE group_id=?2) AND "+guard).bind(...args,participant),
+      d1.prepare("UPDATE groups SET default_split=replace(default_split,?6,?3),version=version+1 WHERE id=?2 AND "+guard).bind(...args,participant),
+      d1.prepare("DELETE FROM group_members WHERE group_id=?2 AND user_id=?6 AND "+guard).bind(...args,participant),
+      d1.prepare("UPDATE invites SET used_at=? WHERE id=? AND EXISTS(SELECT 1 FROM group_members WHERE group_id=? AND user_id=?)").bind(t,inviteId,g.id,requester),
+    );
+  }
+  statements.push(d1.prepare("DELETE FROM access_requests WHERE id=? OR (group_id=? AND participant=?)").bind(request.id,g.id,participant));
+  const result = await d1.batch(statements);
+  if (!result[0]?.meta.changes) fail("conflict","O convite não é mais válido.");
+  await recordActivity(db, { actorId: requester, kind:"group_joined", groupId:g.id,
+    recipients:await memberIds(db,g.id), data:{groupName:g.name} }, pushCtx(c));
+  return c.json({ ok: true });
 });

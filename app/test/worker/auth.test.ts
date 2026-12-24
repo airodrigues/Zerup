@@ -28,7 +28,6 @@ describe("instalação", () => {
     expect(me.body.user).toMatchObject({
       name: "Alê",
       phone: "+5511987650001",
-      isOwner: true,
       defaultCurrency: "BRL",
     });
     expect(me.body.user.passwordHash).toBeUndefined();
@@ -173,13 +172,13 @@ describe("custo da senha muda sem ninguém perder o acesso", () => {
     const { hashPassword } = await import("../../src/worker/auth/password");
     const antiga = await hashPassword(OWNER.password, 300);
     await db()
-      .prepare("UPDATE users SET password_hash = ?, password_salt = ?, password_iters = ?, failed_logins = 0, locked_until = NULL WHERE is_owner = 1")
+      .prepare("UPDATE users SET password_hash = ?, password_salt = ?, password_iters = ?, failed_logins = 0, locked_until = NULL WHERE created_by IS NULL")
       .bind(antiga.hash, antiga.salt, antiga.iters)
       .run();
 
     const entra = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
     expect(entra.status).toBe(200);
-    const linha = await db().prepare("SELECT password_iters AS n, password_hash AS h FROM users WHERE is_owner = 1").first<{ n: number; h: string }>();
+    const linha = await db().prepare("SELECT password_iters AS n, password_hash AS h FROM users WHERE created_by IS NULL").first<{ n: number; h: string }>();
     expect(linha!.n).toBe(1000);
     expect(linha!.h).not.toBe(antiga.hash);
 

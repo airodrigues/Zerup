@@ -17,18 +17,22 @@ export const users = sqliteTable(
     id: text("id").primaryKey(),
     /** E.164. Nulo para quem só tem nome (placeholder sem número, convidado da divisão ao vivo). */
     phone: text("phone"),
+    email: text("email").unique(),
+    googleSub: text("google_sub").unique(),
+    erasedAt: integer("erased_at"),
     name: text("name").notNull(),
     passwordHash: text("password_hash"),
     passwordSalt: text("password_salt"),
     passwordIters: integer("password_iters"),
     registrationStatus: text("registration_status", { enum: REGISTRATION_STATUSES }).notNull().default("dummy"),
-    isOwner: integer("is_owner", { mode: "boolean" }).notNull().default(false),
+    // Identificador da conta. Um participante sem conta não pode iniciar sessão.
+    accountId: text("account_id").unique(),
     pix: text("pix"),
     defaultCurrency: text("default_currency").notNull().default("BRL"),
     avatarKey: text("avatar_key"),
     failedLogins: integer("failed_logins").notNull().default(0),
     lockedUntil: integer("locked_until"),
-    /** Quem adicionou esta pessoa; pode reenviar o link de redefinição de senha dela. */
+    /** Quem cadastrou o contato local. Não autoriza recuperação da conta. */
     createdBy: text("created_by"),
     ...tracked,
   },
@@ -139,6 +143,8 @@ export const groups = sqliteTable("groups", {
   whiteboardVersion: integer("whiteboard_version").notNull().default(0),
   whatsappUrl: text("whatsapp_url"),
   inviteCode: text("invite_code"),
+  inviteExpiresAt: integer("invite_expires_at"),
+  autoJoin: integer("auto_join", { mode: "boolean" }).notNull().default(false),
   avatarKey: text("avatar_key"),
   createdBy: text("created_by")
     .notNull()
@@ -302,3 +308,66 @@ export type UserRow = typeof users.$inferSelect;
 export type GroupRow = typeof groups.$inferSelect;
 export type ExpenseRow = typeof expenses.$inferSelect;
 export type ShareDbRow = typeof shares.$inferSelect;
+
+// A participação pode ser anterior à conta. Pedidos nunca concedem acesso sozinhos.
+export const accessRequests = sqliteTable("access_requests", {
+  id: text("id").primaryKey(),
+  groupId: text("group_id").notNull().references(() => groups.id),
+  requester: text("requester").notNull().references(() => users.id),
+  participant: text("participant").references(() => users.id),
+  inviteId: text("invite_id").references(() => invites.id),
+  code: text("code"),
+  expiresAt: integer("expires_at").notNull(),
+}, t => [uniqueIndex("request_member").on(t.groupId, t.requester)]);
+
+export const revisions = sqliteTable("expense_revisions", {
+  expenseId: text("expense_id").notNull().references(() => expenses.id),
+  version: integer("version").notNull(),
+  editor: text("editor").notNull().references(() => users.id),
+  at: integer("at").notNull(),
+  previous: text("previous").notNull(),
+}, t => [uniqueIndex("revision_number").on(t.expenseId, t.version)]);
+
+export const reports = sqliteTable("payment_reports", {
+  id: text("id").primaryKey(),
+  guid: text("guid").notNull().unique(),
+  groupId: text("group_id").references(() => groups.id),
+  payer: text("payer").notNull().references(() => users.id),
+  creditor: text("creditor").notNull().references(() => users.id),
+  amount: integer("amount").notNull(),
+  currency: text("currency").notNull(),
+  date: text("date").notNull(),
+  notes: text("notes"),
+  status: text("status", {enum:["pending","confirmed","disputed","cancelled"]}).notNull(),
+  createdAt: integer("created_at").notNull(),
+  resolvedAt: integer("resolved_at"),
+}, t => [index("reports_creditor").on(t.creditor,t.status), index("reports_payer").on(t.payer,t.status)]);
+
+export const departures = sqliteTable("departures", {
+  groupId: text("group_id").notNull().references(() => groups.id),
+  userId: text("user_id").notNull().references(() => users.id),
+  leftAt: integer("left_at").notNull(),
+}, t => [uniqueIndex("left_group").on(t.groupId,t.userId)]);
+
+export const emailCodes = sqliteTable("email_codes", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull(),
+  purpose: text("purpose").notNull(),
+  userId: text("user_id"),
+  digest: text("digest").notNull(),
+  tries: integer("tries").notNull().default(0),
+  expiresAt: integer("expires_at").notNull(),
+}, t => [uniqueIndex("one_email_code").on(t.email,t.purpose), index("code_expiry").on(t.expiresAt)]);
+
+export const guestLinks = sqliteTable("live_guests", {
+  digest: text("digest").primaryKey(),
+  liveId: text("live_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id),
+  expiresAt: integer("expires_at").notNull(),
+}, t => [uniqueIndex("guest_seat").on(t.liveId,t.userId)]);
+
+export const counters = sqliteTable("usage_counts", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  expiresAt: integer("expires_at").notNull(),
+});

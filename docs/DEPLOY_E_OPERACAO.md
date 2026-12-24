@@ -9,7 +9,7 @@ npm run db:migrate:local
 npm run dev
 ```
 
-Abra http://localhost:5273. A instalação pede o valor de `SETUP_TOKEN` gerado em `app/.dev.vars`. Cadastre apenas dados fictícios. O comando de preparação preserva arquivos existentes. O código também permite recuperação administrativa, portanto mantenha-o em sigilo.
+Abra http://localhost:5273. A instalação pede o valor de `SETUP_TOKEN` gerado em `app/.dev.vars`. Cadastre apenas dados fictícios. O comando de preparação preserva arquivos existentes. O código é exclusivo da instalação local. Mantenha-o em sigilo.
 
 O D1 usa o identificador local `local-zerup`. Banco, objetos e sessões ficam em `.wrangler/state`. O modo `teste` usa `.wrangler/state-teste` e exige migrações próprias com `npm run db:migrate:local -- --persist-to .wrangler/state-teste`.
 
@@ -22,4 +22,20 @@ O D1 usa o identificador local `local-zerup`. Banco, objetos e sessões ficam em
 
 ## Limites
 
-Sem domínio, deploy, banco remoto, chaves de produção, envio push ou IA remota. A suíte gera chaves descartáveis e simula a leitura de recibos. Não publique esta configuração. As rotas administrativas e o cadastro precisam de revisão.
+Sem domínio, deploy, banco remoto, chaves de produção, envio push ou IA remota. A suíte gera chaves descartáveis e simula a leitura de recibos. Não publique esta configuração. Cadastro e recuperação funcionam com códigos simulados na prévia de teste. O envio real depende do serviço de e-mail.
+
+## Fases 4 a 7 · configuração local e serviços opcionais
+
+Para servir a prévia isolada no celular, execute na pasta `app/` após instalar as dependências e preparar as variáveis locais. Substitua `IP_DA_REDE` pelo IPv4 do computador na rede local.
+
+```sh
+npm run db:migrate:local -- --persist-to .wrangler/state-teste
+npm run build -- --mode teste
+npm run preview -- --mode teste --host IP_DA_REDE --port 5274 --strictPort
+```
+
+Abra o endereço mostrado pelo Vite em um aparelho na mesma rede. As duas etapas usam o mesmo modo. A compilação de teste mostra códigos .test na resposta e abre métricas agregadas. Nunca distribuir esse artefato. Recompilar com npm run build para a versão normal.
+
+Na compilação normal, MAILER é um serviço privado que recebe POST /code com email, code, purpose, language e minutes em JSON. Responder 2xx ao aceitar. Não registrar o corpo. Sem o serviço, envio desativado. Para habilitar Google, definir PUBLIC_ORIGIN HTTPS sem barra final, GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET. Registrar o retorno /api/google/callback nessa origem. Configurações externas ainda não aplicadas.
+
+O painel /operacao requer OPS_TOKEN de pelo menos 32 caracteres fora dos testes. A chave é enviada como Bearer e permanece apenas em memória. A pessoa responsável por um grupo não ganha acesso técnico. MONTHLY_LIMITS pode definir cotas em JSON para mail, scan e live. Padrões provisórios de 1000, 300 e 500 solicitações por mês UTC, respectivamente. Zero desliga a operação. O painel alerta em 80%. Os contadores incluem reservas com falha e não medem cobrança, tráfego, banco ou armazenamento. Revisar limites antes do beta.

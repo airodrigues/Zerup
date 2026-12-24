@@ -1,3 +1,5 @@
+import { tr } from "../shared/locale";
+import { locale } from "../shared/locale";
 import {
   browserSupportsWebAuthn, platformAuthenticatorIsAvailable, startAuthentication, startRegistration,
   type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON,
@@ -18,15 +20,15 @@ type Key = { id: string; label: string; createdAt: number; lastUsedAt: number | 
 type Access = { keys: Key[]; confirm: boolean };
 const supported = window.isSecureContext && browserSupportsWebAuthn();
 const queryKey = (id: string) => ["passkeys", id];
-const caption = "Use a digital, o rosto ou o bloqueio de tela do seu aparelho. Seus dados biométricos ficam nele.";
+const caption = tr("Use a digital, o rosto ou o bloqueio de tela do seu aparelho. Seus dados biométricos ficam nele.", "Use your fingerprint, face or device lock. Biometric data stays on the device.");
 
 function message(error: unknown) {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) {
-    if (error.name === "InvalidStateError") return "Já existe uma chave para esta conta neste aparelho.";
-    if (error.name === "NotAllowedError" || error.name === "AbortError") return "A confirmação foi cancelada ou o tempo acabou.";
+    if (error.name === "InvalidStateError") return tr("Já existe uma chave para esta conta neste aparelho.", "This account already has a passkey on this device.");
+    if (error.name === "NotAllowedError" || error.name === "AbortError") return tr("A confirmação foi cancelada ou o tempo acabou.", "Confirmation cancelled or timed out.");
   }
-  return "Não foi possível usar a chave de acesso. Tente pelo navegador do aparelho.";
+  return tr("Não foi possível usar a chave de acesso. Tente pelo navegador do aparelho.", "Unable to use passkey. Try the device browser.");
 }
 
 export function BiometricLogin({ disabled }: { disabled: boolean }) {
@@ -44,7 +46,7 @@ export function BiometricLogin({ disabled }: { disabled: boolean }) {
   return (
     <div className="pilha">
       <Button largo variante="contorno" icone={<Fingerprint />} disabled={disabled} ocupado={login.isPending}
-        onClick={() => login.mutate()}>Entrar com biometria</Button>
+        onClick={() => login.mutate()}>{tr("Entrar com biometria", "Sign in with biometrics")}</Button>
       {login.isError && <p className="aviso pequeno" role="alert">{message(login.error)}</p>}
     </div>
   );
@@ -84,7 +86,7 @@ function Register({ id, confirm, added, another }: {
   });
   return (
     <div className="pilha">
-      {confirm && <Field rotulo="Confirme seu PIN ou senha" type="password" value={current}
+      {confirm && <Field rotulo={tr("Confirme seu PIN ou senha", "Confirm PIN or password")} type="password" value={current}
         autoComplete="current-password" onChange={(e) => setCurrent(e.target.value)} />}
       {enroll.isError && <p className="aviso pequeno" role="alert">{message(enroll.error)}</p>}
       <Button largo variante={another ? "contorno" : "cheio"} icone={<Fingerprint />}
@@ -114,18 +116,18 @@ export function BiometricOffer({ me }: { me: Me }) {
   }
   if (!eligible || !device.data || !access.data || access.data.keys.length) return null;
   return (
-    <Sheet aberta aoFechar={dismiss} titulo="Entrar com biometria?">
+    <Sheet aberta aoFechar={dismiss} titulo={tr("Entrar com biometria?", "Sign in with biometrics?")}>
       <div className="pilha pilha--folgada">
         <p>{caption}</p>
-        <p className="pequeno texto-2">Crie uma chave de acesso para a próxima vez que precisar entrar no Zerup. Você também pode fazer isso depois em Conta.</p>
+        <p className="pequeno texto-2">{tr("Crie uma chave de acesso para a próxima vez que precisar entrar no Zerup. Você também pode fazer isso depois em Conta.", "Create a passkey for your next sign-in. You can also do this later in Account.")}</p>
         <Register id={me.id} confirm={access.data.confirm} added={dismiss} />
-        <Button largo variante="quieto" onClick={dismiss}>Agora não</Button>
+        <Button largo variante="quieto" onClick={dismiss}>{tr("Agora não", "Not now")}</Button>
       </div>
     </Sheet>
   );
 }
 
-const date = (t: number) => new Date(t).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+const date = (t: number) => new Date(t).toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" });
 
 export function BiometricSettings({ me }: { me: Me }) {
   const access = useKeys(me.id);
@@ -142,9 +144,9 @@ export function BiometricSettings({ me }: { me: Me }) {
   });
   return (
     <section className="pagina__bloco secao biometria">
-      <h3>Biometria</h3>
-      <p className="texto-2 pequeno">{supported ? caption : "Para criar uma chave, abra o Zerup em um navegador compatível com HTTPS."}</p>
-      {access.isError && <Button variante="contorno" onClick={() => void access.refetch()}>Recarregar chaves</Button>}
+      <h3>{tr("Biometria", "Biometrics")}</h3>
+      <p className="texto-2 pequeno">{supported ? caption : tr("Para criar uma chave, abra o Zerup em um navegador compatível com HTTPS.", "Open Zerup over HTTPS in a supported browser to create a passkey.")}</p>
+      {access.isError && <Button variante="contorno" onClick={() => void access.refetch()}>{tr("Recarregar chaves", "Reload passkeys")}</Button>}
       {access.data?.keys.map((key) => (
         <div className="biometria__chave" key={key.id}>
           <KeyRound size={20} aria-hidden="true" />
@@ -155,14 +157,14 @@ export function BiometricSettings({ me }: { me: Me }) {
         </div>
       ))}
       {supported && access.data && <Register id={me.id} confirm={access.data.confirm} another={access.data.keys.length > 0} />}
-      {target && <Sheet aberta aoFechar={() => setTarget(null)} titulo="Remover chave de acesso?">
+      {target && <Sheet aberta aoFechar={() => setTarget(null)} titulo={tr("Remover chave de acesso?", "Remove passkey?")}>
         <div className="pilha pilha--folgada">
-          <p>A chave de <strong>{target.label}</strong> criada em {date(target.createdAt)} deixará de funcionar no Zerup, inclusive nos aparelhos sincronizados.</p>
-          <p className="pequeno texto-2">As sessões abertas continuam ativas. O gerenciador do aparelho pode manter uma cópia da chave.</p>
-          {!me.hasPassword && access.data?.keys.length === 1 && <p className="aviso">Sem senha e sem outra chave, você precisará de um novo link para entrar.</p>}
+          <p>{tr("A chave de", "The passkey for")} <strong>{target.label}</strong> {tr("criada em", "created on")} {date(target.createdAt)} {tr("deixará de funcionar no Zerup, inclusive nos aparelhos sincronizados.", "will stop working in Zerup on all synced devices.")}</p>
+          <p className="pequeno texto-2">{tr("As sessões abertas continuam ativas. O gerenciador do aparelho pode manter uma cópia da chave.", "Open sessions remain active. Your device may keep a copy of the passkey.")}</p>
+          {!me.hasPassword && access.data?.keys.length === 1 && <p className="aviso">{tr("Sem senha e sem outra chave, você precisará de um novo link para entrar.", "Without a password or another key, you will need a new link to sign in.")}</p>}
           {remove.isError && <p className="aviso" role="alert">{message(remove.error)}</p>}
-          <Button variante="perigo" largo ocupado={remove.isPending} onClick={() => remove.mutate(target.id)}>Remover chave</Button>
-          <Button variante="quieto" largo onClick={() => setTarget(null)}>Cancelar</Button>
+          <Button variante="perigo" largo ocupado={remove.isPending} onClick={() => remove.mutate(target.id)}>{tr("Remover chave", "Remove key")}</Button>
+          <Button variante="quieto" largo onClick={() => setTarget(null)}>{tr("Cancelar", "Cancel")}</Button>
         </div>
       </Sheet>}
     </section>

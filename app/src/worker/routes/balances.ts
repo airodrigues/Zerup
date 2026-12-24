@@ -26,7 +26,7 @@ function removableGroups(c: Ctx, other: string) {
     .innerJoin(users, eq(users.id, groupMembers.userId))
     .where(and(
       eq(users.id, other), eq(users.createdBy, me), ne(users.registrationStatus, "confirmed"),
-      eq(groupMembers.addedBy, me), inArray(groups.id, mine), isNull(groups.deletedAt),
+      eq(groups.createdBy, me), eq(groupMembers.addedBy, me), inArray(groups.id, mine), isNull(groups.deletedAt),
       sql`instr(coalesce(${groups.defaultSplit}, ''), ${other}) = 0`,
       sql`not exists (select 1 from shares s join expenses e on e.id = s.expense_id
         where s.user_id = ${other} and e.group_id = ${groups.id})`,

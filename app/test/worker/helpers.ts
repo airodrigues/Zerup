@@ -9,10 +9,11 @@ export type Reply<T = any> = { status: number; body: T; cookie: string | null };
 export async function call<T = any>(
   method: string,
   path: string,
-  opts: { body?: unknown; cookie?: string | null; origin?: string | null } = {},
+  opts: { account?:string; body?: unknown; cookie?: string | null; origin?: string | null } = {},
 ): Promise<Reply<T>> {
   const headers = new Headers();
   if (opts.body !== undefined) headers.set("content-type", "application/json");
+  if (opts.account) headers.set("X-Zerup-Account",opts.account);
   if (opts.cookie) headers.set("cookie", opts.cookie);
   const origin = opts.origin === undefined ? ORIGIN : opts.origin;
   if (origin && method !== "GET") headers.set("origin", origin);

@@ -4,45 +4,48 @@
   font-weight: 100 1000;
   font-display: swap;
 }
+
+/* PlumaByte v2 · Light e Dark */
 :root {
-  color-scheme: light;
-
-  --papel: #f0f2f4;
-  --folha: #fffefa;
-  --folha-2: #f6f4ed;
-  --tinta: #202d2a;
-  --tinta-2: #626e68;
-  --tinta-3: #67766e;
-  --pauta: #e7e6df;
-  --pauta-forte: #b7c6bf;
-
-  --caneta: #006854;
-  --caneta-forte: #005948;
-  --caneta-suave: #dbf0e6;
-  --sobre-caneta: #fffefa;
-
-  --via-amarela: #abe9ce;
-  --via-amarela-suave: #e2f6ee;
-  --via-rosa: #ffce9d;
-  --via-rosa-suave: #ffecdc;
-  --sobre-via: #202d2a;
-
-  --receber: #087663;
-  --receber-suave: #ddf3e6;
-  --pagar: #c2372b;
-  --pagar-suave: #fbe2df;
-
-  --foco: #006854;
-  --veu: rgb(20 33 61 / 0.45);
-  --sombra-papel: 0 1px 0 rgb(20 33 61 / 0.06), 0 14px 28px -18px rgb(20 33 61 / 0.45);
-
-  --fonte-titulo: var(--fonte-texto);
+  color-scheme: light dark;
+  --papel: light-dark(#f6f3ec, #141311);
+  --folha: light-dark(#fffdf9, #1f1d1a);
+  --folha-2: light-dark(#efeae0, #292521);
+  --tinta: light-dark(#1f1d1a, #f5f2eb);
+  --tinta-2: light-dark(#6b6359, #b5aca0);
+  --pauta: light-dark(#e8e2d5, #2f2b26);
+  --pauta-forte: light-dark(#cfc6b4, #4a443c);
+  --caneta: light-dark(#d96b38, #f4a261);
+  --caneta-forte: light-dark(#a54418, #f7b37b);
+  --caneta-suave: light-dark(#faeadf, #3a291e);
+  --sobre-caneta: light-dark(#fffdf9, #1a1612);
+  --receber: light-dark(#1b5e4b, #6ee7b7);
+  --pagar: light-dark(#c2372b, #ffb3a7);
+  --aviso: light-dark(#865514, #e9c46a);
+  --info: light-dark(#3e6b89, #7fb3d5);
+  --p0: light-dark(#1b5e4b, #6ee7b7);
+  --p1: light-dark(#d96b38, #f4a261);
+  --p2: light-dark(#c98a2e, #e9c46a);
+  --p3: light-dark(#8d7b68, #a69b8d);
+  --p4: light-dark(#7b5e7b, #c49bbb);
+  --p5: light-dark(#3e6b89, #7fb3d5);
+  --campo: var(--folha);
+  --tinta-3: var(--tinta-2);
+  --via-amarela: light-dark(#f3d5a5, #e9c46a);
+  --via-amarela-suave: light-dark(#f9efde, #392f1e);
+  --via-rosa: light-dark(#f2c4ae, #f4a261);
+  --via-rosa-suave: var(--caneta-suave);
+  --sobre-via: #1f1d1a;
+  --receber-suave: color-mix(in srgb, var(--receber) 10%, var(--folha));
+  --pagar-suave: color-mix(in srgb, var(--pagar) 10%, var(--folha));
+  --foco: var(--caneta);
+  --veu: light-dark(#1f1d1a73, #000a);
+  --sombra-papel: 0 14px 28px -18px light-dark(#1f1d1a47, #000e);
   --fonte-texto: "DM Sans", system-ui, sans-serif;
-
+  --fonte-titulo: var(--fonte-texto);
   --raio-papel: 22px;
   --raio-controle: 15px;
   --raio-pilula: 999px;
-
   --e1: 4px;
   --e2: 8px;
   --e3: 12px;
@@ -56,77 +59,5 @@
   --largura-lateral: 248px;
 }
 
-/* Escuro quando o aparelho pede e a pessoa não escolheu o claro... */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-tema="claro"]) {
-    color-scheme: dark;
-
-    --papel: #11221f;
-    --folha: #1a302b;
-    --folha-2: #213a35;
-    --tinta: #f2f6ef;
-    --tinta-2: #b2c5bd;
-    --tinta-3: #a5b9b0;
-    --pauta: #2b3b36;
-    --pauta-forte: #4b655d;
-
-    --caneta: #86e7bd;
-    --caneta-forte: #94ebce;
-    --caneta-suave: #25423c;
-    --sobre-caneta: #11221f;
-
-    --via-amarela: #86e7bd;
-    --via-amarela-suave: #254039;
-    --via-rosa: #ffce9d;
-    --via-rosa-suave: #4c3527;
-    --sobre-via: #202d2a;
-
-    --receber: #74e1bc;
-    --receber-suave: #17352a;
-    --pagar: #ff8f80;
-    --pagar-suave: #40201d;
-
-    --foco: #86e7bd;
-    --veu: rgb(4 8 18 / 0.66);
-    --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 30px -18px rgb(0 0 0 / 0.9);
-  }
-}
-
-/* ...e também quando a pessoa escolheu o escuro, seja qual for o aparelho. */
-:root[data-tema="escuro"] {
-  color-scheme: dark;
-
-  --papel: #11221f;
-  --folha: #1a302b;
-  --folha-2: #213a35;
-  --tinta: #f2f6ef;
-  --tinta-2: #b2c5bd;
-  --tinta-3: #a5b9b0;
-  --pauta: #2b3b36;
-  --pauta-forte: #4b655d;
-
-  --caneta: #86e7bd;
-  --caneta-forte: #94ebce;
-  --caneta-suave: #25423c;
-  --sobre-caneta: #11221f;
-
-  --via-amarela: #86e7bd;
-  --via-amarela-suave: #254039;
-  --via-rosa: #ffce9d;
-  --via-rosa-suave: #4c3527;
-  --sobre-via: #202d2a;
-
-  --receber: #74e1bc;
-  --receber-suave: #17352a;
-  --pagar: #ff8f80;
-  --pagar-suave: #40201d;
-
-  --foco: #86e7bd;
-  --veu: rgb(4 8 18 / 0.66);
-  --sombra-papel: 0 1px 0 rgb(0 0 0 / 0.4), 0 16px 30px -18px rgb(0 0 0 / 0.9);
-}
-
-/* Claro por escolha: avisa o navegador para desenhar campos e barras de rolagem claros. */
-:root[data-tema="claro"] {
-  color-scheme: light;
-}
+:root[data-tema="claro"] { color-scheme: light }
+:root[data-tema="escuro"] { color-scheme: dark }

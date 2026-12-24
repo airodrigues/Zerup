@@ -1,3 +1,4 @@
+import { meter } from "../lib/usage";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { categoryOf } from "../../shared/categories";
@@ -9,7 +10,7 @@ import { requireUser } from "../auth/middleware";
 import { expenses, groups, shares, users } from "../db/schema";
 import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
-import { canAdminGroups, fail, type AppEnv, type Ctx } from "../lib/http";
+import { fail, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { expensesWithShares, isMember, memberIds, peopleByIds } from "../lib/ledger";
 import { areFriends } from "../lib/people";
@@ -39,7 +40,7 @@ function csvResponse(c: Ctx, name: string, rows: (string | number)[][]) {
 async function memberGroup(c: Ctx) {
   const id = c.req.param("id") ?? "";
   const g = (await c.var.db.select().from(groups).where(eq(groups.id, id)).limit(1))[0];
-  if (!g || (!canAdminGroups(c) && !(await isMember(c.var.db, id, c.var.user.id)))) fail("not_found", "Grupo não encontrado.");
+  if (!g || (!(await isMember(c.var.db, id, c.var.user.id)))) fail("not_found", "Grupo não encontrado.");
   return g;
 }
 
@@ -75,7 +76,7 @@ extraRoutes.get("/groups/:id/export.csv", requireUser, async (c) => {
     ]);
   }
   for (const [currency, byPerson] of saldo) {
-    table.push(["", c.var.user.isOwner ? "Saldo" : "Saldo dos lançamentos visíveis", "", currency, "", ...people.map((p) => decimal(byPerson.get(p.id) ?? 0, currency))]);
+    table.push(["", "Saldo", "", currency, "", ...people.map((p) => decimal(byPerson.get(p.id) ?? 0, currency))]);
   }
   return csvResponse(c, g.name, table);
 });
@@ -197,7 +198,8 @@ function receipts(c: Ctx): R2Bucket {
 }
 
 extraRoutes.put("/expenses/:id/receipt", requireUser, async (c) => {
-  const { expense } = await loadVisible(c, c.req.param("id"));
+  const { expense, shareRows } = await loadVisible(c, c.req.param("id"));
+  if (expense.createdBy !== c.var.user.id && !shareRows.some(s => s.userId === c.var.user.id)) fail("not_found", "Recibo indisponível.");
   if (expense.deletedAt !== null) fail("gone", "Esta despesa foi excluída.");
   const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(type)) fail("invalid", "O recibo precisa ser uma foto (JPEG, PNG ou WebP).");
@@ -214,7 +216,8 @@ extraRoutes.put("/expenses/:id/receipt", requireUser, async (c) => {
 });
 
 extraRoutes.get("/expenses/:id/receipt", requireUser, async (c) => {
-  const { expense } = await loadVisible(c, c.req.param("id"));
+  const { expense, shareRows } = await loadVisible(c, c.req.param("id"));
+  if (expense.createdBy !== c.var.user.id && !shareRows.some(s => s.userId === c.var.user.id)) fail("not_found", "Recibo indisponível.");
   const object = expense.receiptKey ? await receipts(c).get(expense.receiptKey) : null;
   if (!object) fail("not_found", "Esta despesa não tem recibo.");
   return new Response(object.body, {
@@ -227,7 +230,8 @@ extraRoutes.get("/expenses/:id/receipt", requireUser, async (c) => {
 });
 
 extraRoutes.delete("/expenses/:id/receipt", requireUser, async (c) => {
-  const { expense } = await loadVisible(c, c.req.param("id"));
+  const { expense, shareRows } = await loadVisible(c, c.req.param("id"));
+  if (expense.createdBy !== c.var.user.id && !shareRows.some(s => s.userId === c.var.user.id)) fail("not_found", "Recibo indisponível.");
   if (expense.receiptKey) {
     await receipts(c).delete(expense.receiptKey);
     await c.var.db.update(expenses).set({ receiptKey: null, updatedAt: now() }).where(eq(expenses.id, expense.id));
@@ -250,6 +254,7 @@ extraRoutes.post("/receipts/scan", requireUser, async (c) => {
   if (bytes.byteLength > MAX_RECEIPT_BYTES) fail("invalid", "A foto é grande demais. O limite é 5 MB.");
   const asked = c.req.query("currency") ?? "";
   const currency = currencyOf(asked) ? asked : c.var.user.defaultCurrency;
+  await meter(c, "scan");
   const suggestion: ReceiptSuggestion = await readReceipt(c.env, bytes, type, currency);
   return c.json({ suggestion });
 });

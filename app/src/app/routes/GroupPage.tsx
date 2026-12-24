@@ -1,3 +1,4 @@
+import { tr } from "../../shared/locale";
 import { Closing, PixSheet } from "./Pix";
 import { Activity, ArrowLeft, ArrowRight, ChartColumn, ChevronDown, Download, Ellipsis, Flag, HandCoins, Luggage, MessageCircle, Plus, Radio, Settings2, Trash2, UserPlus } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -42,14 +43,14 @@ export function GroupPage({ me }: { me: Me }) {
   const g = group.data;
   if (g.deletedAt !== null) return (
     <>
-      <Link className="botao botao--quieto" to="/grupos"><ArrowLeft /> Grupos</Link>
+      <Link className="botao botao--quieto" to="/grupos"><ArrowLeft /> {tr("Grupos", "Groups")}</Link>
       <h1>{g.name}</h1>
       <div className="faixa">
         <span>{t.grupo.excluido}</span>
-        <Button pequeno ocupado={action.isPending}
+        {g.canClose && <Button pequeno ocupado={action.isPending}
           onClick={() => action.mutate({ tipo: "restaurar" }, { onError: (err) => avisar(mensagemDe(err), { erro: true }) })}>
           {t.grupo.restaurar}
-        </Button>
+        </Button>}
       </div>
       {expenses.isPending && <Loading />}
       {expenses.isError && <p className="aviso" role="alert">{mensagemDe(expenses.error)}</p>}
@@ -76,9 +77,6 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   const [pix, setPix] = useState<DebtDto | null>(null);
   const showPix = (d: DebtDto) => !!g.closedAt && d.currency === "BRL" && (me.id === d.from || me.id === d.to);
   const [day, setDay] = useState<string | null>(null);
-  const [joining, setJoining] = useState(false);
-  const join = useGroupAction(g.id);
-  const toast = useToast();
   const [menu, setMenu] = useState(false);
   const [settings, setSettings] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -89,7 +87,7 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   const names = new Map(g.members.map((m) => {
     const first = primeiroNome(m.name);
     const repeated = g.members.some((p) => p.id !== m.id && primeiroNome(p.name) === first);
-    return [m.id, m.id === me.id ? "você" : repeated ? m.name : first];
+    return [m.id, m.id === me.id ? tr("você", "you") : repeated ? m.name : first];
   }));
   const involves = (id: string) => (d: DebtDto) => d.from === id || d.to === id;
   const mine = g.debts.filter(involves(me.id));
@@ -108,7 +106,7 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   }
   function register(d?: DebtDto) {
     setReview(false);
-    const from = d?.from ?? (g.observer ? g.members[0]?.id : me.id);
+    const from = d?.from ?? me.id;
     const to = d?.to ?? g.members.find(m => m.id !== from)?.id;
     if (!from || !to) return;
     setPayment({
@@ -119,7 +117,7 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   }
   const transfers = (debts: DebtDto[]) => (
     <div className="transferencias">
-      {g.debts.length === 0 && <p className="texto-2">Não há acertos pendentes.</p>}
+      {g.debts.length === 0 && <p className="texto-2">{tr("Não há acertos pendentes.", "No pending payments.")}</p>}
       {debts.map((d) => (
         <button key={d.from + d.to + d.currency} onClick={() => showPix(d) ? setPix(d) : register(d)}>
           <span>{d.from === me.id ? "Você paga a " + names.get(d.to)
@@ -136,10 +134,10 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
   return (
     <div className={dark ? "pulso escuro" : "pulso"}>
       <header className="pulso__topo">
-        <Link to="/grupos" aria-label="Meus grupos" className="botao-icone"><ArrowLeft /></Link>
+        <Link to="/grupos" aria-label={tr("Meus grupos", "My groups")} className="botao-icone"><ArrowLeft /></Link>
         <h1><Link to="/grupos"><span>{g.name}</span><ChevronDown size={16} /></Link></h1>
         <ThemeToggle />
-        <IconButton rotulo="Opções do grupo" onClick={() => setMenu(true)}><Ellipsis /></IconButton>
+        <IconButton rotulo={tr("Opções do grupo", "Group options")} onClick={() => setMenu(true)}><Ellipsis /></IconButton>
       </header>
 
       {layout === "comanda" ? (
@@ -150,21 +148,18 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
             list={expenses.data}
             members={() => setPeople(true)}
             openSaldo={() => switchTab(mine.length > 0 ? "Acertos" : "Saldos")}
-            onJoin={() => setJoining(true)}
           />
         )
       ) : (
         <>
           {expenses.data && <GroupChart group={g} me={me} list={expenses.data} members={() => setPeople(true)}
             day={day} select={(date) => switchTab("Despesas", date)} />}
-          {g.observer ? <div className="admin-grupo">
-            <div><strong>Administrador</strong><small>Fora do rateio</small></div>
-            <Button pequeno variante="contorno" onClick={() => setJoining(true)}>Entrar no grupo</Button>
-          </div> : <MyBalance group={g} open={() => switchTab("Saldos")} />}
+          <MyBalance group={g} open={() => switchTab("Saldos")} />
         </>
       )}
-      <nav className="pulso__abas" aria-label="Resumo do grupo">
-        {tabs.map((label) => <button key={label} aria-pressed={tab === label} onClick={() => switchTab(label)}>{label}</button>)}
+      {!!g.requests.length && <Button variante="contorno" onClick={() => setPeople(true)}>{tr("Pedidos de entrada (", "Join requests (")}{g.requests.length})</Button>}
+      <nav className="pulso__abas" aria-label={tr("Resumo do grupo", "Group summary")}>
+        {tabs.map((label) => <button key={label} aria-pressed={tab === label} onClick={() => switchTab(label)}>{tr(label, {Despesas:"Expenses",Saldos:"Balances",Acertos:"Payments"}[label])}</button>)}
       </nav>
       {expenses.isPending && <Loading />}
       {expenses.isError && <p role="alert" className="aviso">{mensagemDe(expenses.error)}</p>}
@@ -175,12 +170,12 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
             <Link to={`/grupos/${g.id}/totais`}><ChartColumn size={16} /> {t.totais.botao}</Link>
           </header>
           {[...g.members].sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id)).map((m) => {
-            const parts = me.isOwner || m.id === me.id ? g.debts.filter(involves(m.id)) : [];
+            const parts = m.id === me.id ? g.debts.filter(involves(m.id)) : [];
             const row = <>
                 <Avatar nome={m.name} id={m.id} />
                 <div>
                   <div className="saldo-linha">
-                    <strong>{m.id === me.id ? "Você" : m.name}</strong>
+                    <strong>{m.id === me.id ? tr("Você", "You") : m.name}</strong>
                     <span>{parts.length && !m.balances.length ? "Saldo zero" :
                       <Saldos valores={m.balances} texto={textoLiquidoPessoa} />}</span>
                   </div>
@@ -195,54 +190,39 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
                   })}
                 </div>
               </>;
-            return g.observer ? <div className="saldo-pessoa" key={m.id}>{row}</div> :
-              <Link className="saldo-pessoa" key={m.id} to={m.id === me.id ? "/conta" : `/amigos/${m.id}`}>{row}</Link>;
+            return <div className="saldo-pessoa" key={m.id}>{row}</div>;
           })}
         </section>
       )}
       {tab === "Acertos" && (
         <section className="dia">
-          {g.observer ? <>
-            <h3>Acertos do grupo</h3>
-            {transfers(g.debts)}
-          </> : <>
           <h3>{g.closedAt ? "Conta encerrada · Seus acertos" : "Seus acertos"}</h3>
-          {mine.length ? transfers(mine) : <p className="texto-2">{g.hasPending ? "Você está em dia." : "Todos estão em dia."}</p>}
+          {mine.length ? transfers(mine) : <p className="texto-2">{g.hasPending ? tr("Você está em dia.", "You are settled up.") : tr("Todos estão em dia.", "Everyone is settled up.")}</p>}
           {others.length > 0 && <details className="outros-acertos">
-            <summary>Outros acertos do grupo ({others.length})</summary>
+            <summary>{tr("Outros acertos do grupo (", "Other group payments (")}{others.length})</summary>
             {transfers(others)}
           </details>}
-          </>}
-          {!g.closedAt && g.members.length > 1 && <Button variante="quieto" pequeno icone={<HandCoins />} onClick={() => register()}>Registrar outro pagamento</Button>}
+          {!g.closedAt && g.members.length > 1 && <Button variante="quieto" pequeno icone={<HandCoins />} onClick={() => register()}>{tr("Registrar outro pagamento", "Record another payment")}</Button>}
           {recorded.length > 0 && expenses.data && <>
-            <h3>Acertos registrados</h3>
+            <h3>{tr("Acertos registrados", "Recorded payments")}</h3>
             <ExpenseRows expenses={recorded} people={expenses.data.people} me={me.id} />
           </>}
           {expenses.data?.truncated && <p className="pequeno texto-2">{t.despesa.cortada}</p>}
         </section>
       )}
 
-      <nav className="pulso__acoes" aria-label="Atalhos">
-        <Link to="/grupos"><Luggage />Grupos</Link>
-        {g.closedAt ? <button className="botao" onClick={() => switchTab("Acertos")}><HandCoins />Acertos</button> : <Link className="botao" to={`/despesas/nova?grupo=${g.id}`}><Plus />Nova despesa</Link>}
-        <button disabled={!g.closedAt && !expenses.data?.expenses.length} onClick={() => setReview(true)}><Flag />{!g.canClose ? "Resumo" : g.closedAt ? "Reabrir" : "Encerrar"}</button>
+      <nav className="pulso__acoes" aria-label={tr("Atalhos", "Shortcuts")}>
+        {layout !== "comanda" && <Link to="/grupos"><Luggage />{tr("Grupos", "Groups")}</Link>}
+        {g.closedAt ? <button className="botao" onClick={() => switchTab("Acertos")}><HandCoins />{tr("Acertos","Payments")}</button> : <Link className="botao" to={`/despesas/nova?grupo=${g.id}`}><Plus />{tr("Nova despesa", "New expense")}</Link>}
+        {layout !== "comanda" && <button disabled={!g.closedAt && !expenses.data?.expenses.length} onClick={() => setReview(true)}><Flag />{!g.canClose ? tr("Resumo", "Summary") : g.closedAt ? tr("Reabrir", "Reopen") : tr("Encerrar", "Close")}</button>}
       </nav>
 
-      <Sheet aberta={joining && g.observer} aoFechar={() => setJoining(false)} titulo="Entrar no grupo?">
+      <Sheet aberta={review} aoFechar={() => setReview(false)} titulo={g.closedAt ? tr("Conta encerrada", "Closed bill") : g.canClose ? tr("Conferir fechamento", "Review bill") : tr("Resumo do grupo", "Group summary")}>
         <div className="pilha pilha--folgada">
-          <p>Você entrará em <strong>{g.name}</strong> como participante e poderá fazer parte das próximas divisões. As despesas anteriores continuam iguais.</p>
-          <Button largo ocupado={join.isPending} onClick={() => join.mutate({ tipo: "adicionar", personId: me.id }, {
-            onSuccess: () => { setJoining(false); toast("Você entrou no grupo."); },
-            onError: err => toast(mensagemDe(err), { erro: true }),
-          })}>Confirmar entrada</Button>
-        </div>
-      </Sheet>
-      <Sheet aberta={review} aoFechar={() => setReview(false)} titulo={g.closedAt ? "Conta encerrada" : g.canClose ? "Conferir fechamento" : "Resumo do grupo"}>
-        <div className="pilha pilha--folgada">
-          <p>{me.isOwner ? "Acertos do grupo" : "Seus acertos em"} <strong>{g.name}</strong></p>
-          {!g.hasPending ? <p>Todos estão em dia.</p> : !g.debts.length && <p>Você está em dia. Há acertos pendentes entre outros integrantes.</p>}
+          <p>{tr("Seus acertos em", "Payments in")} <strong>{g.name}</strong></p>
+          {!g.hasPending ? <p>{tr("Todos estão em dia.", "Everyone is settled up.")}</p> : !g.debts.length && <p>{tr("Você está em dia. Há acertos pendentes entre outros integrantes.", "You are settled up. Other participants still have outstanding balances.")}</p>}
           {g.debts.map(d => <div className="saldo-linha" key={d.from+d.to+d.currency}>
-            <span>{d.from === me.id ? "Você" : names.get(d.from)} → {names.get(d.to)}</span>
+            <span>{d.from === me.id ? tr("Você", "You") : names.get(d.from)} → {names.get(d.to)}</span>
             <b>{formatMoney(d.amount, d.currency)}</b>
           </div>)}
           <Closing group={g} done={() => { setReview(false); switchTab(g.closedAt ? "Despesas" : "Acertos"); }} />
@@ -250,20 +230,23 @@ function OpenGroup({ g, me, expenses }: { g: GroupDetail; me: Me; expenses: Retu
       </Sheet>
       <Sheet aberta={menu} aoFechar={() => setMenu(false)} titulo={g.name}>
         <div className="pulso__menu">
-          <button onClick={() => { setMenu(false); setInvite(true); }}><MessageCircle />Convidar amigo</button>
-          <button onClick={() => { setMenu(false); setPeople(true); }}><UserPlus />Participantes</button>
-          <button onClick={() => { setMenu(false); setSettings(true); }}><Settings2 />{t.grupo.ajustes}</button>
-          {!g.hasActivity && <button style={{ color: "var(--pagar)" }} onClick={confirmDeletion}><Trash2 />{t.grupo.excluir}</button>}
+          {layout === "comanda" && <button disabled={!g.closedAt && !expenses.data?.expenses.length} onClick={() => {setMenu(false); setReview(true);}}>
+            <Flag />{!g.canClose ? tr("Resumo", "Summary") : g.closedAt ? tr("Reabrir grupo", "Reopen group") : tr("Encerrar grupo", "Close group")}
+          </button>}
+          {g.canClose && <button onClick={() => { setMenu(false); setInvite(true); }}><MessageCircle />{tr("Convidar participante", "Invite participant")}</button>}
+          <button onClick={() => { setMenu(false); setPeople(true); }}><UserPlus />{tr("Participantes", "Participants")}</button>
+          {g.canClose && <button onClick={() => { setMenu(false); setSettings(true); }}><Settings2 />{t.grupo.ajustes}</button>}
+          {g.canClose && !g.hasActivity && <button style={{ color: "var(--pagar)" }} onClick={confirmDeletion}><Trash2 />{t.grupo.excluir}</button>}
           <Link to={`/ao-vivo/nova?grupo=${g.id}`}><Radio />{t.aoVivo.botao}</Link>
           <Link to={`/grupos/${g.id}/totais`}><ChartColumn />{t.totais.botao}</Link>
           {g.whatsappUrl && <a href={g.whatsappUrl} target="_blank" rel="noopener noreferrer"><MessageCircle />{t.whatsapp.abrirGrupo}</a>}
-          <Link to="/atividade"><Activity />Atividade</Link>
+          <Link to="/atividade"><Activity />{tr("Atividade", "Activity")}</Link>
           <a href={`/api/groups/${g.id}/export.csv`} download><Download />{t.exportar.botao}</a>
         </div>
         <NotesBlock group={g} />
       </Sheet>
       {pix && <PixSheet group={g} me={me.id} debt={pix} close={() => setPix(null)} register={() => { setPix(null); register(pix); }} />}
-      <SettleSheet participante={me.isOwner ? undefined : me.id} direto={!!payment?.amountMinor} aberta={!!payment} aoFechar={() => setPayment(null)} pessoas={g.members} sugestao={payment} moedaPadrao={me.defaultCurrency} />
+      <SettleSheet participante={g.canClose ? undefined : me.id} direto={!!payment?.amountMinor} aberta={!!payment} aoFechar={() => setPayment(null)} pessoas={g.members} sugestao={payment} moedaPadrao={me.defaultCurrency} />
       <GroupSettingsSheet aberta={settings} aoFechar={() => setSettings(false)} group={g} excluir={confirmDeletion} />
       {deleting && <DeleteGroupSheet group={g} close={() => setDeleting(false)} />}
       {invite && <PersonalInviteSheet group={g} person={null} close={() => setInvite(false)} />}
@@ -279,20 +262,20 @@ function DeleteGroupSheet({ group, close }: { group: GroupDetail; close: () => v
   async function excluir() {
     try {
       await action.mutateAsync({ tipo: "excluir" });
-      avisar("Grupo excluído.");
+      avisar(tr("Grupo excluído.", "Group deleted."));
       navigate("/grupos", { replace: true });
     } catch {
       // A folha exibe o erro da operação.
     }
   }
   return (
-    <Sheet aberta aoFechar={close} titulo="Excluir grupo?">
+    <Sheet aberta aoFechar={close} titulo={tr("Excluir grupo?", "Delete group?")}>
       <div className="pilha pilha--folgada">
-        <p><strong>{group.name}</strong> · {group.memberCount === 1 ? (group.observer ? "1 participante" : "Só você") : `${group.memberCount} participantes`}</p>
+        <p><strong>{group.name}</strong> · {group.memberCount === 1 ? tr("Só você", "Only you") : `${group.memberCount} participantes`}</p>
         <p>{group.hasActivity ? t.grupo.excluirBloqueado : t.grupo.excluirAviso}</p>
         {action.isError && <p className="aviso" role="alert">{mensagemDe(action.error)}</p>}
         {!group.hasActivity && <Button largo variante="perigo" ocupado={action.isPending} onClick={excluir}>{t.grupo.excluir}</Button>}
-        <Button largo variante="quieto" disabled={action.isPending} onClick={close}>Cancelar</Button>
+        <Button largo variante="quieto" disabled={action.isPending} onClick={close}>{tr("Cancelar", "Cancel")}</Button>
       </div>
     </Sheet>
   );
@@ -322,7 +305,7 @@ function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFech
     try {
       await action.mutateAsync({ tipo: "remover", userId: removing.id });
       setRemovingId(null);
-      avisar(leaving ? "Você saiu do grupo." : `${primeiroNome(removing.name)} saiu do grupo.`);
+      avisar(leaving ? tr("Você saiu do grupo.", "You left the group.") : `${primeiroNome(removing.name)} saiu do grupo.`);
       if (leaving) navigate("/grupos", { replace: true });
     } catch {
       // A folha exibe o erro da operação.
@@ -345,24 +328,35 @@ function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFech
     <>
       <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.grupo.quemParticipa}>
         <div className="pilha pilha--folgada">
-          <Button largo icone={<UserPlus />} onClick={() => setInvite(null)}>Convidar amigo</Button>
+          {group.canClose && <Button largo icone={<UserPlus />} onClick={() => setInvite(null)}>{tr("Adicionar participante", "Add participant")}</Button>}
+          {group.requests.map(req => <div className="pilha" key={req.id}>
+            <strong>{req.name} {tr("pede acesso", "requests access")}{req.participant ? " como " + group.members.find(m => m.id === req.participant)?.name : ""}</strong>
+            <p>{tr("Confira a identidade antes de liberar o histórico do grupo.", "Check their identity before sharing the group history.")}</p>
+            <div className="linha-acoes">{[true,false].map(approve => <Button key={String(approve)} pequeno
+              variante="contorno" disabled={action.isPending}
+              onClick={() => action.mutate({tipo:"pedido", id:req.id, approve}, {onError:erro})}>{approve ? "Aprovar" : "Recusar"}</Button>)}</div>
+          </div>)}
           <ul className="divisao">
             {group.members.map((m) => (
               <li key={m.id} className="divisao__linha">
                 <Avatar nome={m.name} id={m.id} tamanho="pequeno" />
                 <div className="divisao__nome participante">
-                  {m.id === me.id ? `${m.name} (você)` : group.observer ? m.name : <Link to={`/amigos/${m.id}`}>{m.name}</Link>}
-                  {m.id !== me.id && m.phone && (
+                  {m.id === me.id ? `${m.name} (você)` : m.name}
+                  {m.id === group.creatorId && <small>{tr("Responsável pelo grupo", "Group owner")}</small>}
+                  {group.canClose && m.id !== me.id && m.registrationStatus === "confirmed" &&
+                    <button onClick={() => { if (confirm("Transferir a gestão para " + m.name + tr("? Você continuará como participante.", "? You will remain a member.")))
+                      action.mutate({tipo:"transferir", userId:m.id},{onError:erro}); }}>{tr("Transferir gestão", "Transfer ownership")}</button>}
+                  {group.canClose && m.id !== me.id && m.registrationStatus !== "confirmed" && (
                     <button type="button" onClick={() => setInvite(m)}>
                       <MessageCircle size={15} />
-                      {m.registrationStatus === "confirmed" ? "Enviar grupo" :
+                      {
                         group.pendingInviteIds?.includes(m.id) ? "Ver convite" : "Convidar"}
                     </button>
                   )}
                 </div>
-                {m.hasActivity ? (
-                  <span className="pequeno texto-2">Com lançamentos</span>
-                ) : group.memberCount > 1 && (
+                {m.hasActivity && m.id !== me.id ? (
+                  <span className="pequeno texto-2">{tr("Com lançamentos", "With expenses")}</span>
+                ) : group.memberCount > 1 && m.id !== group.creatorId && (group.canClose || m.id === me.id) && (
                   <Button variante="quieto" pequeno disabled={action.isPending}
                     onClick={() => { action.reset(); setRemovingId(m.id); }}>
                     {m.id === me.id ? t.grupo.sair : t.grupo.remover}
@@ -371,9 +365,9 @@ function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFech
               </li>
             ))}
           </ul>
-          {group.hasActivity && <p className="pequeno texto-2">Só pode sair quem não participa de despesas ou acertos neste grupo.</p>}
+          {group.hasActivity && <p className="pequeno texto-2">{tr("Ao sair, seu histórico e os saldos em aberto serão preservados.", "Your history and outstanding balances will be preserved when you leave.")}</p>}
 
-          <div className="secao">
+          {group.canClose && <div className="secao">
             <span className="secao__titulo">{t.grupo.adicionarMembro}</span>
             <div className="fichas">
               {fora.map((p) => (
@@ -384,23 +378,23 @@ function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFech
               ))}
               <button type="button" className="ficha ficha--acao" onClick={() => setNova(true)}>
                 <UserPlus aria-hidden="true" width={18} height={18} />
-                Adicionar sem convite
+                {tr("Adicionar sem convite", "Add without invitation")}
               </button>
             </div>
             <p className="pequeno texto-2">{t.grupo.semContaAjuda}</p>
-          </div>
+          </div>}
         </div>
       </Sheet>
       {removing && <Sheet aberta aoFechar={() => setRemovingId(null)} titulo={leaving ? "Sair do grupo?" : "Remover participante?"}>
         <div className="pilha pilha--folgada">
-          <p>{leaving ? "Você" : <strong>{removing.name}</strong>} vai sair de <strong>{group.name}</strong>. O grupo continuará aberto para os demais participantes.</p>
-          {group.pendingInviteIds.includes(removing.id) && <p>O convite pendente será cancelado.</p>}
+          <p>{leaving ? tr("Você", "You") : <strong>{removing.name}</strong>} {tr("vai sair de", "will leave")} <strong>{group.name}</strong>{tr(". O grupo continuará aberto para os demais participantes.", ". Other members will still have access.")}</p>
+          {group.pendingInviteIds.includes(removing.id) && <p>{tr("O convite pendente será cancelado.", "The pending invitation will be cancelled.")}</p>}
           {group.defaultSplit && splitUserIds(group.defaultSplit).includes(removing.id) &&
-            <p>A divisão padrão inclui essa pessoa e será redefinida. As despesas anteriores serão mantidas.</p>}
+            <p>{tr("A divisão padrão inclui essa pessoa e será redefinida. As despesas anteriores serão mantidas.", "This will reset the default split. Previous expenses will remain unchanged.")}</p>}
           {action.isError && <p className="aviso" role="alert">{mensagemDe(action.error)}</p>}
           <Button largo variante="perigo" ocupado={action.isPending} disabled={removing.hasActivity || group.memberCount <= 1}
             onClick={remover}>{leaving ? t.grupo.sair : "Remover do grupo"}</Button>
-          <Button variante="quieto" largo disabled={action.isPending} onClick={() => setRemovingId(null)}>Cancelar</Button>
+          <Button variante="quieto" largo disabled={action.isPending} onClick={() => setRemovingId(null)}>{tr("Cancelar", "Cancel")}</Button>
         </div>
       </Sheet>}
       {invite !== undefined && <PersonalInviteSheet group={group} person={invite} close={() => setInvite(undefined)} />}
