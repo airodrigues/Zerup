@@ -41,6 +41,11 @@ A primeira visita acompanha o aparelho. A paleta PlumaByte v2 (Light e Dark) é 
 ## Layout compartilhado de entrada
 EntryBrand reúne a marca, a assinatura e a paisagem de cada tema. Em telas largas, o formulário de entrada exibe uma comanda de exemplo ao lado. EntryLayout envolve login, instalação inicial, convite individual, convite de grupo e estados de erro e confirmação. A rota /g/:code fica fora do AppShell para evitar cabeçalho duplicado. O login aberto pelo convite pessoal retorna ao mesmo formulário, preservando os dados digitados.
 
+Sem sessão, InvitePage cria a conta por EmailAccess com a opção invite, que confirma o e-mail e aceita o convite no mesmo passo.
+
+## Despesas não enviadas
+A faixa vermelha em AppShell abre a lista do que o servidor recusou, com motivo, Tentar de novo e Descartar. A faixa amarela conta só o que espera conexão.
+
 ## Formulário de despesa
 Na criação e na edição, a descrição vem antes do valor. O valor tem largura estável, alinhamento à esquerda, fundo branco e contorno vermelho durante o foco nos dois temas. Moeda e data ficam abaixo do valor.
 

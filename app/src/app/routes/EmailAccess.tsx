@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { Me } from "../../shared/schemas";
 import { api, mensagemDe } from "../api";
-import { useSessionChange } from "../queries";
+import { useSessionChange, type InviteAccepted } from "../queries";
 import { Field } from "../ui/Field";
 import { Button } from "../ui/Button";
 
@@ -15,7 +15,12 @@ export function useAccessOptions() {
     queryFn: () => api<{ demo: boolean; google: boolean }>("/access/options"),
   });
 }
-export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => void }) {
+export function EmailAccess({ purpose, back, invite }: {
+  purpose: Purpose;
+  back?: () => void;
+  /** Aceita o convite junto com o cadastro. `joined` roda antes de a sessão nova aparecer nas telas. */
+  invite?: { token: string; joined: (result: InviteAccepted) => void };
+}) {
   const [ticket, setTicket] = useState<Ticket>();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -35,7 +40,8 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
       if (!ticket) {
         setTicket(await api<Ticket>("/access/code", { body: { email, purpose } }));
       } else {
-        const result = await api<{ user?: Me; reset?: boolean }>("/access/confirm", {
+        const path = invite ? "/invites/" + invite.token + "/accept" : "/access/confirm";
+        const result = await api<{ user?: Me; reset?: boolean }>(path, {
           body: {
             id: ticket.id,
             code,
@@ -43,6 +49,7 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
             password: password || undefined,
           },
         });
+        if (invite) invite.joined(result as InviteAccepted);
         if (result.user) changed(result.user);
         else if (result.reset) setDone(true);
         setPassword("");
@@ -62,7 +69,7 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
         <Button onClick={back}>{tr("Voltar ao login", "Back to sign in")}</Button>
       </div>
     );
-  const Heading = purpose === "link" ? "h3" : "h1";
+  const Heading = purpose === "link" ? "h3" : invite ? "h2" : "h1";
   return (
     <form onSubmit={submit} className="pilha">
       <Heading>
@@ -97,6 +104,14 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
           <p className="pequeno">
             {email} {tr("· Código válido por 10 minutos.", "· Code valid for 10 minutes.")}
           </p>
+          {purpose === "register" && (
+            <p className="pequeno texto-2">
+              {tr(
+                "Não recebeu? Se este e-mail já tem conta no Zerup, entre com ela.",
+                "Didn't get it? If this email already has a Zerup account, sign in instead.",
+              )}
+            </p>
+          )}
           {ticket.demoCode && (
             <p role="status" className="aviso">
               {tr("Código de teste", "Test code")} <strong>{ticket.demoCode}</strong>
@@ -164,9 +179,11 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
           {tr("Solicitar outro código", "Request another code")}
         </Button>
       )}
-      <Button variante="contorno" disabled={busy} onClick={back}>
-        {tr("Voltar", "Back")}
-      </Button>
+      {back && (
+        <Button variante="contorno" disabled={busy} onClick={back}>
+          {tr("Voltar", "Back")}
+        </Button>
+      )}
     </form>
   );
 }

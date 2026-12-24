@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { activityNote } from "../../src/shared/activity-text";
 import { allowedEndpoint, setPushTransport } from "../../src/worker/lib/push";
-import { addAndJoin, call, db, ownerCookie } from "./helpers";
+import { addAndJoin, call, db, ownerCookie, PASSWORD } from "./helpers";
 
 let ale: { id: string; cookie: string };
-let bia: { id: string; cookie: string };
+let bia: { id: string; cookie: string; email: string };
 
 type Envio = { url: string; init: RequestInit };
 let envios: Envio[] = [];
@@ -212,7 +212,7 @@ describe("envio", () => {
   });
 
   it("quem saiu da conta para de receber", async () => {
-    const login = await call("POST", "/api/auth/login", { body: { phone: "21998760301", password: "segredo2" } });
+    const login = await call("POST", "/api/auth/login", { body: { phone: bia.email, password: PASSWORD } });
     const d = await aparelho("https://fcm.googleapis.com/fcm/send/saiu");
     await call("POST", "/api/push/subscribe", { cookie: login.cookie, body: d.sub });
     expect(await linhas()).toHaveLength(1);
@@ -221,7 +221,7 @@ describe("envio", () => {
   });
 
   it("sessão derrubada por fora também corta o envio", async () => {
-    const login = await call("POST", "/api/auth/login", { body: { phone: "21998760301", password: "segredo2" } });
+    const login = await call("POST", "/api/auth/login", { body: { phone: bia.email, password: PASSWORD } });
     const d = await aparelho("https://fcm.googleapis.com/fcm/send/expirada");
     await call("POST", "/api/push/subscribe", { cookie: login.cookie, body: d.sub });
     await db().prepare("update sessions set expires_at = 1 where id = (select session_id from push_subscriptions)").run();

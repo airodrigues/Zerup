@@ -33,7 +33,7 @@ import {
   rowsOfGroup,
   toMoney,
 } from "../lib/ledger";
-import { areFriends } from "../lib/people";
+import { canInvolve } from "../lib/people";
 
 export const groupRoutes = new Hono<AppEnv>();
 groupRoutes.use(requireUser);
@@ -151,7 +151,7 @@ groupRoutes.post("/", async (c) => {
   const me = c.var.user.id;
   const others = [...new Set(body.memberIds)].filter((id) => id !== me);
   for (const id of others) {
-    if (!(await areFriends(db, me, id))) fail("invalid", "Só dá para colocar no grupo quem está na sua lista de amigos.");
+    if (!(await canInvolve(db, me, id))) fail("invalid", "Só dá para colocar no grupo quem está na sua lista de amigos.");
   }
   const t = now();
   const id = newId();
@@ -219,7 +219,7 @@ async function groupFriend(c: Ctx, personId: string) {
   const db = c.var.db;
   const me = c.var.user.id;
   const target = (await db.select().from(users).where(eq(users.id, personId)).limit(1))[0];
-  if (!target || target.id === me || !(await areFriends(db, me, target.id))) fail("not_found", "Pessoa não encontrada na sua lista de amigos.");
+  if (!target || target.id === me || !(await canInvolve(db, me, target.id))) fail("not_found", "Pessoa não encontrada na sua lista de amigos.");
   return target;
 }
 

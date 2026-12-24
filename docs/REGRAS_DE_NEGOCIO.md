@@ -25,6 +25,13 @@
 - Qualquer participante pode sair mesmo com saldo pendente. O responsável transfere a gestão antes. A saída encerra o acesso ao grupo, preserva lançamentos e mantém os próprios saldos. Recorrências envolvendo quem saiu são interrompidas.
 - Entre contas, o aviso do pagador aguarda confirmação do recebedor, que também pode contestar. O pagador pode cancelar o aviso. O recebimento registrado diretamente pelo credor já afeta o saldo. Se uma parte não possui conta, o responsável pode registrar manualmente. Nenhuma operação representa verificação bancária.
 
+## Identidade e contatos
+- Conta nova é identificada por e-mail confirmado, inclusive ao aceitar um convite. O link prova o convite, não a identidade. Contas anteriores e a da instalação continuam entrando pelo celular (`phone_login`).
+- O celular de um contato é anotação privada de quem o cadastrou. Não identifica, não autentica e pode constar na agenda de várias pessoas. A API não informa se o número pertence a uma conta.
+- Remover um amigo impede que ele lance despesas diretas, inclua a pessoa em grupo ou mesa, altere, exclua ou comente despesas diretas antigas e mande lembretes. As repetições diretas entre os dois param. O histórico continua visível e um saldo aberto depois ainda pode ser pago. Grupos em comum não mudam.
+- Lembrete: um por dia para cada amigo.
+- Despesa offline recusada pelo servidor fica no aparelho, com o motivo, até a pessoa tentar de novo ou descartar. Ela não entra nos saldos.
+
 ## Acesso público e saída definitiva
 - O cadastro por e-mail dispensa telefone. Contas existentes podem vincular um e-mail próprio. Participar de grupo continua dependendo das regras do convite. A recuperação não transfere a titularidade de participações.
 - A mesa usa um QR por pessoa sem conta, limitado a quatro horas e à duração da mesa. Substituir, revogar ou fechar invalida o link. Participar por ele não cria credenciais de acesso ao grupo.

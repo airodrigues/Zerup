@@ -1,4 +1,4 @@
-import { meter } from "../lib/usage";
+import { meterFor, reserve } from "../lib/usage";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { categoryOf } from "../../shared/categories";
@@ -13,9 +13,9 @@ import { pushCtx } from "../lib/push";
 import { fail, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now } from "../lib/ids";
 import { expensesWithShares, isMember, memberIds, peopleByIds } from "../lib/ledger";
-import { areFriends } from "../lib/people";
+import { areFriends, canInvolve } from "../lib/people";
 import { readReceipt } from "../lib/receipt-reader";
-import { loadVisible, visiblePayment } from "./expenses";
+import { ensureNotRemoved, loadVisible, visiblePayment } from "./expenses";
 
 export const extraRoutes = new Hono<AppEnv>();
 
@@ -200,6 +200,7 @@ function receipts(c: Ctx): R2Bucket {
 extraRoutes.put("/expenses/:id/receipt", requireUser, async (c) => {
   const { expense, shareRows } = await loadVisible(c, c.req.param("id"));
   if (expense.createdBy !== c.var.user.id && !shareRows.some(s => s.userId === c.var.user.id)) fail("not_found", "Recibo indisponível.");
+  await ensureNotRemoved(c, expense, shareRows);
   if (expense.deletedAt !== null) fail("gone", "Esta despesa foi excluída.");
   const type = (c.req.header("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(type)) fail("invalid", "O recibo precisa ser uma foto (JPEG, PNG ou WebP).");
@@ -232,6 +233,7 @@ extraRoutes.get("/expenses/:id/receipt", requireUser, async (c) => {
 extraRoutes.delete("/expenses/:id/receipt", requireUser, async (c) => {
   const { expense, shareRows } = await loadVisible(c, c.req.param("id"));
   if (expense.createdBy !== c.var.user.id && !shareRows.some(s => s.userId === c.var.user.id)) fail("not_found", "Recibo indisponível.");
+  await ensureNotRemoved(c, expense, shareRows);
   if (expense.receiptKey) {
     await receipts(c).delete(expense.receiptKey);
     await c.var.db.update(expenses).set({ receiptKey: null, updatedAt: now() }).where(eq(expenses.id, expense.id));
@@ -254,7 +256,7 @@ extraRoutes.post("/receipts/scan", requireUser, async (c) => {
   if (bytes.byteLength > MAX_RECEIPT_BYTES) fail("invalid", "A foto é grande demais. O limite é 5 MB.");
   const asked = c.req.query("currency") ?? "";
   const currency = currencyOf(asked) ? asked : c.var.user.defaultCurrency;
-  await meter(c, "scan");
+  await meterFor(c, "scan");
   const suggestion: ReceiptSuggestion = await readReceipt(c.env, bytes, type, currency);
   return c.json({ suggestion });
 });
@@ -263,7 +265,8 @@ extraRoutes.post("/receipts/scan", requireUser, async (c) => {
 
 extraRoutes.post("/friends/:id/remind", requireUser, async (c) => {
   const id = c.req.param("id");
-  if (id === c.var.user.id || !(await areFriends(c.var.db, c.var.user.id, id))) fail("not_found", "Pessoa não encontrada.");
+  if (id === c.var.user.id || !(await canInvolve(c.var.db, c.var.user.id, id))) fail("not_found", "Pessoa não encontrada.");
+  await reserve(c, "remind:" + c.var.user.id + ":" + id, 1, 24 * 3600000, "Você já enviou um lembrete a esta pessoa hoje.");
   await recordActivity(c.var.db, { actorId: c.var.user.id, kind: "reminder", recipients: [id] }, pushCtx(c));
   return c.json({ ok: true });
 });

@@ -456,7 +456,13 @@ export const english = {
     pendentes: (n: number) =>
       n === 1 ? "1 expense waiting for a connection" : `${n} expenses waiting for a connection`,
     enviadas: (n: number) => (n === 1 ? "1 saved expense sent" : `${n} saved expenses sent`),
-    recusada: (d: string) => `Expense "${d}" was rejected. Please enter it again.`,
+    recusada: (d: string) => `Expense "${d}" was not accepted. It is still saved on this device.`,
+    revisar: (n: number) => (n === 1 ? "1 expense was not sent. Review" : `${n} expenses were not sent. Review`),
+    revisarTitulo: "Unsent expenses",
+    revisarTexto: "They are only on this device and are not in your balances. Fix the issue and try again.",
+    tentar: "Try again",
+    descartar: "Discard",
+    confirmarDescarte: (d: string) => `Discard "${d}"? It will be deleted from this device.`,
   },
   leitura: {
     botao: "Photograph receipt",

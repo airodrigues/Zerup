@@ -3,13 +3,12 @@ import { useState, type FormEvent } from "react";
 import { LoginPage } from "./LoginPage";
 import { ArrowRight, CheckCheck } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
-import { PASSWORD_MIN } from "../../shared/schemas";
 import { mensagemDe } from "../api";
-import { useAcceptInvite, useInviteInfo } from "../queries";
+import { useAcceptInvite, useInviteInfo, type InviteAccepted } from "../queries";
 import { t } from "../strings";
 import { Loading } from "../ui/bits";
 import { Button, classeBotao } from "../ui/Button";
-import { Field, PhoneField } from "../ui/Field";
+import { EmailAccess } from "./EmailAccess";
 import { EntryLayout } from "./EntryLayout";
 
 export function InvitePage({ signedIn }: { signedIn: boolean }) {
@@ -18,10 +17,7 @@ export function InvitePage({ signedIn }: { signedIn: boolean }) {
   const accept = useAcceptInvite(token);
   const navigate = useNavigate();
   const [login,setLogin] = useState(false);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [password, setPassword] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   if (login && !signedIn) return <LoginPage onBack={() => setLogin(false)} />;
   if (info.isPending) return <Loading />;
@@ -42,7 +38,7 @@ export function InvitePage({ signedIn }: { signedIn: boolean }) {
     );
   }
 
-  if (accept.data?.pending) return (
+  if (pending) return (
     <EntryLayout back="/grupos">
       <div className="pilha entrada-status" role="status">
         <CheckCheck size={30} aria-hidden="true" />
@@ -57,38 +53,41 @@ export function InvitePage({ signedIn }: { signedIn: boolean }) {
   // abre o link sozinho para montar a prévia, e isso gastaria o convite, que só vale uma vez.
   function enviar(e: FormEvent) {
     e.preventDefault();
-    if (!signedIn && password && password.length < PASSWORD_MIN) {
-      setErro(t.campos.senhaCurta);
-      return;
-    }
-    setErro(null);
-    accept.mutate(!signedIn && password ? { password, name: name || undefined, phone } : {}, { onSuccess: res => { if (!res.pending) navigate("/amigos", { replace: true }); } });
+    accept.mutate(undefined, { onSuccess: joined });
+  }
+  function joined(res: InviteAccepted) {
+    if (res.pending) setPending(true);
+    else navigate("/amigos", { replace: true });
   }
 
   const { name: invitedName, groupName, inviterName } = info.data;
+  const titulo = (
+    <div className="convite-titulo">
+      <p>{inviterName} {tr("te convidou para", "invited you to")}</p>
+      <h1>{groupName ?? tr("Dividir despesas no Zerup", "Split expenses on Zerup")}</h1>
+      {groupName && <p>{tr("Após a aprovação, você assume a participação de", "After approval, you will take over the participation of")} <strong>{invitedName}</strong> {tr("e pode consultar o histórico do grupo.", "and have access to group history.")}</p>}
+    </div>
+  );
+  if (!signedIn) return (
+    <EntryLayout back="/entrar">
+      <div className="pilha">
+        {titulo}
+        {groupName && <>
+          <Button variante="contorno" largo onClick={() => setLogin(true)}>{tr("Já tenho conta", "I have an account")}</Button>
+          <div className="entrada-separador">{tr("ou crie a sua", "or create one")}</div>
+        </>}
+        <EmailAccess purpose="register" invite={{ token, joined }} />
+      </div>
+    </EntryLayout>
+  );
   return (
-    <EntryLayout back={signedIn ? "/grupos" : "/entrar"}>
+    <EntryLayout back="/grupos">
       <form className="pilha" onSubmit={enviar}>
-        <div className="convite-titulo">
-          <p>{inviterName} {tr("te convidou para", "invited you to")}</p>
-          <h1>{groupName ?? "Dividir despesas no Zerup"}</h1>
-          {groupName && <p>{tr("Após a aprovação, você assume a participação de", "After approval, you will take over the participation of")} <strong>{invitedName}</strong> {tr("e pode consultar o histórico do grupo.", "and have access to group history.")}</p>}
-        </div>
-        {groupName && !signedIn && (
-          <>
-            <Button variante="contorno" largo onClick={() => setLogin(true)}>{tr("Entrar ou criar conta por e-mail", "Sign in or create an account with email")}</Button>
-            <div className="entrada-separador">{tr("ou cadastrar com celular", "or register with a phone number")}</div>
-            <Field rotulo={tr("Seu nome", "Your name")} autoComplete="name" maxLength={60} value={name} onChange={e => setName(e.target.value)} required />
-            <PhoneField rotulo={tr("Celular para entrar", "Phone number")} autoComplete="tel" valor={phone} aoMudar={setPhone} required />
-            <Field rotulo={tr("Crie uma senha", "Create password")} type="password" autoComplete="new-password" value={password}
-              onChange={e => setPassword(e.target.value)} erro={erro} ajuda={t.campos.senhaAjuda} required />
-          </>
-        )}
+        {titulo}
         {accept.isError && <p role="alert" className="aviso">{mensagemDe(accept.error)}</p>}
-        {signedIn && !groupName ? <p>{tr("Saia da conta atual antes de aceitar este convite.", "Sign out of your current account before accepting this invitation.")}</p> :
-          <Button largo type="submit" ocupado={accept.isPending} icone={<ArrowRight />}>
-            {groupName ? tr("Solicitar vinculação", "Request access") : "Entrar no Zerup"}
-          </Button>}
+        {groupName ? <Button largo type="submit" ocupado={accept.isPending} icone={<ArrowRight />}>
+          {tr("Solicitar vinculação", "Request access")}
+        </Button> : <p>{tr("Saia da conta atual antes de aceitar este convite.", "Sign out of your current account before accepting this invitation.")}</p>}
       </form>
     </EntryLayout>
   );

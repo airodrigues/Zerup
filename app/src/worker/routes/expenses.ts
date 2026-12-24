@@ -20,7 +20,7 @@ import { recordActivity } from "../lib/activity";
 import { pushCtx } from "../lib/push";
 import { todayInBrazil } from "../lib/recurrence";
 import { groupDebts, rowsOfGroup, expensesWithShares, isMember, memberIds, pairBalances, peopleByIds } from "../lib/ledger";
-import { areFriends } from "../lib/people";
+import { areFriends, removedBy } from "../lib/people";
 
 export const expenseRoutes = new Hono<AppEnv>();
 expenseRoutes.use(requireUser);
@@ -72,8 +72,14 @@ export async function checkContext(c: Ctx, groupId: string | null, participantId
   }
   if (!participantIds.includes(me)) fail("invalid", "Fora de grupo, você precisa fazer parte da despesa.");
   if (participantIds.length < 2) fail("invalid", "Uma despesa precisa de pelo menos duas pessoas.");
+  const closed = await removedBy(db, me);
   for (const id of participantIds) {
-    if (id !== me && !(await areFriends(db, me, id))) fail("invalid", "Há alguém na despesa que não está na sua lista de amigos.");
+    if (id === me) continue;
+    // Quem me removeu ainda pode ter um saldo comigo, e esse acerto precisa continuar possível.
+    const allowed = closed.has(id)
+      ? payment && (await pairBalances(db, me)).some((p) => p.otherId === id && p.groupId === null && p.amountMinor !== 0)
+      : await areFriends(db, me, id);
+    if (!allowed) fail("invalid", "Há alguém na despesa que não está na sua lista de amigos.");
   }
 }
 
@@ -88,6 +94,13 @@ export async function loadVisible(c: Ctx, id: string): Promise<{ expense: Expens
     (e.isPayment ? involved : await isMember(db, e.groupId, me));
   if (!visible) fail("not_found", "Despesa não encontrada.");
   return { expense: e, shareRows };
+}
+
+/** Fora de grupo, quem foi removido por alguém da despesa só consulta o histórico. */
+export async function ensureNotRemoved(c: Ctx, expense: ExpenseRow, shareRows: { userId: string }[]) {
+  if (expense.groupId !== null) return;
+  const closed = await removedBy(c.var.db, c.var.user.id);
+  if (shareRows.some((s) => closed.has(s.userId))) fail("forbidden", "Você não pode mais alterar esta despesa.");
 }
 
 /** Avisa no feed todos os envolvidos na despesa e, se for de grupo, os membros do grupo. */
@@ -244,6 +257,7 @@ expenseRoutes.put("/:id", async (c) => {
   const { expense, shareRows: before } = await loadVisible(c, id);
   if (expense.deletedAt !== null) fail("gone", "Esta despesa foi excluída. Restaure para poder editar.");
   if (expense.isPayment) fail("invalid", "Acerto não é editável.");
+  await ensureNotRemoved(c, expense, before);
   const body = await readBody(c, expenseInputSchema);
   if (body.version === undefined) fail("invalid", "Faltou a versão da despesa.");
   if (body.version !== expense.version) {
@@ -321,6 +335,7 @@ async function setDeleted(c: Ctx, deleted: boolean) {
   const id = c.req.param("id") ?? "";
   const { expense, shareRows } = await loadVisible(c, id);
   if (expense.isPayment && expense.createdBy !== c.var.user.id) fail("forbidden","Só quem registrou o recebimento pode desfazê-lo.");
+  await ensureNotRemoved(c, expense, shareRows);
   const t = now();
   if ((expense.deletedAt !== null) !== deleted) {
     if (expense.groupId) {

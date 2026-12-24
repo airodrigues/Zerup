@@ -39,6 +39,7 @@ setupRoutes.post("/", async (c) => {
   await c.var.db.insert(users).values({
     id,
     phone,
+    phoneLogin: true,
     name: body.name,
     passwordHash: pw.hash,
     passwordSalt: pw.salt,

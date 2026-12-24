@@ -55,12 +55,9 @@ export const updatePersonSchema = z
   .object({ name: nameSchema.optional(), phone: z.string().nullable().optional() })
   .refine((v) => v.name !== undefined || v.phone !== undefined);
 
-export const acceptInviteSchema = z.object({
-  phone: z.string().optional(),
-  /** Opcional: o link já basta para entrar; a senha pode ser criada depois, na Conta. */
-  password: passwordSchema.optional(),
-  name: nameSchema.optional(),
-});
+/** Senha das contas identificadas por e-mail. */
+export const EMAIL_PASSWORD_MIN = 10;
+export const emailPasswordSchema = z.string().min(EMAIL_PASSWORD_MIN).max(200);
 
 export type RegistrationStatus = "confirmed" | "invited" | "dummy";
 export type InviteKind = "invite" | "reset";

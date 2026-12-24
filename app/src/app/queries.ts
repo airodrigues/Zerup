@@ -229,10 +229,13 @@ export function useInviteInfo(token: string) {
   });
 }
 
+export type InviteAccepted = { user: Me; groupId: string | null; pending?: boolean };
+
+/** Pedido de quem já está na própria conta. Quem não tem conta confirma um e-mail em `EmailAccess`. */
 export function useAcceptInvite(token: string) {
   const changed = useSessionChange();
   return useMutation({
-    mutationFn: (body: { password?: string; name?: string; phone?: string }) => api<{ user: Me; groupId: string | null; pending?: boolean }>(`/invites/${token}/accept`, { body }),
+    mutationFn: () => api<InviteAccepted>(`/invites/${token}/accept`, { body: {} }),
     onSuccess: (res) => changed(res.user),
   });
 }

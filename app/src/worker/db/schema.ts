@@ -15,8 +15,10 @@ export const users = sqliteTable(
   "users",
   {
     id: text("id").primaryKey(),
-    /** E.164. Nulo para quem só tem nome (placeholder sem número, convidado da divisão ao vivo). */
+    /** E.164. Em contato, foi digitado por quem o cadastrou (`createdBy`) e não identifica ninguém. */
     phone: text("phone"),
+    /** O celular entra na conta. Só nas contas anteriores ao cadastro por e-mail e na da instalação. */
+    phoneLogin: integer("phone_login", { mode: "boolean" }).notNull().default(false),
     email: text("email").unique(),
     googleSub: text("google_sub").unique(),
     erasedAt: integer("erased_at"),
@@ -30,13 +32,14 @@ export const users = sqliteTable(
     pix: text("pix"),
     defaultCurrency: text("default_currency").notNull().default("BRL"),
     avatarKey: text("avatar_key"),
-    failedLogins: integer("failed_logins").notNull().default(0),
-    lockedUntil: integer("locked_until"),
     /** Quem cadastrou o contato local. Não autoriza recuperação da conta. */
     createdBy: text("created_by"),
     ...tracked,
   },
-  (t) => [uniqueIndex("users_phone_unique").on(t.phone)],
+  (t) => [
+    uniqueIndex("users_phone_login").on(t.phone).where(sql`${t.phoneLogin} = 1`),
+    uniqueIndex("users_contact_phone").on(t.createdBy, t.phone).where(sql`${t.phoneLogin} = 0`),
+  ],
 );
 
 export const sessions = sqliteTable(

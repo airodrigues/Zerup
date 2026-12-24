@@ -1,6 +1,6 @@
 import { isoBase64URL as b64, isoCBOR, isoUint8Array } from "@simplewebauthn/server/helpers";
 import { expect, it } from "vitest";
-import { addAndJoin, call, db, ORIGIN, ownerCookie } from "./helpers";
+import { addAndJoin, call, db, emailTicket, ORIGIN, ownerCookie } from "./helpers";
 
 const route = "/api/passkeys";
 const join = (...chunks: Uint8Array<ArrayBuffer>[]) => isoUint8Array.concat(chunks);
@@ -106,8 +106,10 @@ it("protege o cadastro e aceita convidados que entraram sem senha", async () => 
   const owner = await ownerCookie();
   const person = await call("POST", "/api/people", {cookie:owner,body:{name:"Ana",phone:"11985430067"}});
   const invite = await call("POST", "/api/people/"+person.body.person.id+"/invite", {cookie:owner});
-  const guest = await call("POST", "/api/invites/" + invite.body.url.split("/").pop() + "/accept", { body: {} });
-  expect(guest.body.user.hasPassword).toBe(false);
+  const guest = await call("POST", "/api/invites/" + invite.body.url.split("/").pop() + "/accept", { body: { ...await emailTicket(), name: "Ana", password: "segredo-longo-1" } });
+  // Conta criada pelo Google não tem senha.
+  await db().prepare("UPDATE users SET password_hash = NULL WHERE id = ?").bind(guest.body.user.id).run();
+  expect((await call("GET", "/api/me", { cookie: guest.cookie })).body.user.hasPassword).toBe(false);
   const key = await device();
   const invalid = await begin(guest.cookie!);
   expect((await register(guest.cookie + "; " + invalid.cookie, key.register(invalid.body.challenge, 0x41))).status).toBe(400);

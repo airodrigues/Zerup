@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { addAndJoin, call, ownerCookie, ORIGIN } from "./helpers";
+import { addAndJoin, call, emailTicket, ownerCookie, ORIGIN } from "./helpers";
 
 async function trip() {
   const cookie = await ownerCookie();
@@ -34,8 +34,9 @@ it("vinculação aprovada preserva uma despesa lançada antes do primeiro acesso
   expect((await call("GET", endpoint)).body).toMatchObject({ groupName: "Recife", trip: true, name: "Ricardo" });
   expect((await call("GET", endpoint)).status).toBe(200);
   expect((await call("POST", endpoint + "/accept", { cookie, body: {} })).status).toBe(409);
-  const accepted = await call("POST", endpoint + "/accept", { body: {name:"Ricardo",phone:"81999991001",password:"segredo1"} });
+  const accepted = await call("POST", endpoint + "/accept", { body: { ...await emailTicket(), name: "Ricardo", password: "segredo-longo-1" } });
   expect(accepted.status).toBe(202);
+  expect(accepted.body.user.phone).toBeNull();
   expect((await call("GET",path,{cookie:accepted.cookie})).status).toBe(404);
   const request = (await call("GET",path,{cookie})).body.group.requests[0];
   expect(request.participant).toBe(guest);

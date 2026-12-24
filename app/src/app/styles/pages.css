@@ -629,7 +629,19 @@ a.ficha--fixa:hover {
   font-weight: 650;
   font-size: 0.9375rem;
 }
+.faixa-rede--erro {
+  display: block;
+  width: calc(100% - 2 * var(--e4));
+  border: 0;
+  background: var(--pagar-suave);
+  color: var(--pagar);
+  text-align: left;
+  cursor: pointer;
+}
 @media (min-width: 900px) {
+  .faixa-rede--erro {
+    width: 100%;
+  }
   .faixa-rede {
     margin-left: 0;
     margin-right: 0;

@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { changePasswordSchema, updateMeSchema } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
-import { reserveAttempt } from "../auth/attempts";
+import { clearAttempts, reserveAttempt } from "../auth/attempts";
 import { hashPassword, itersFromEnv, verifyPassword } from "../auth/password";
 import { destroyUserSessions } from "../auth/session";
 import { users } from "../db/schema";
@@ -36,7 +36,7 @@ meRoutes.post("/password", async (c) => {
   const u = c.var.user;
   // Quem ainda não tem senha (entrou pelo link) cria a primeira sem informar a atual.
   if (u.passwordHash && u.passwordSalt && u.passwordIters) {
-    await reserveAttempt(c.env, u);
+    await reserveAttempt(c, u.id);
     const ok =
       body.current !== undefined &&
       (await verifyPassword(body.current, { hash: u.passwordHash, salt: u.passwordSalt, iters: u.passwordIters }));
@@ -45,8 +45,9 @@ meRoutes.post("/password", async (c) => {
   const pw = await hashPassword(body.next, itersFromEnv(c.env));
   await c.var.db
     .update(users)
-    .set({ passwordHash: pw.hash, passwordSalt: pw.salt, passwordIters: pw.iters, failedLogins: 0, lockedUntil: null, updatedAt: now() })
+    .set({ passwordHash: pw.hash, passwordSalt: pw.salt, passwordIters: pw.iters, updatedAt: now() })
     .where(eq(users.id, u.id));
+  await clearAttempts(c, u.id);
   await destroyUserSessions(c, u.id, c.var.sessionId);
   return c.json({ ok: true });
 });

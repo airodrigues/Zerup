@@ -23,7 +23,7 @@ import {
 import { requireUser } from "../auth/middleware";
 import { SESSION_COOKIE } from "../auth/session";
 import { verifyPassword } from "../auth/password";
-import { reserveAttempt } from "../auth/attempts";
+import { clearAttempts, reserveAttempt } from "../auth/attempts";
 import { fail, readBody, type AppEnv } from "../lib/http";
 import { now } from "../lib/ids";
 import { pairBalances } from "../lib/ledger";
@@ -92,10 +92,10 @@ privacy.post("/erase", async (c) => {
     z.object({ password: z.string().min(1).max(200), confirm: z.literal("ZERUP") }),
   );
   if (!u.passwordHash || !u.passwordSalt || !u.passwordIters) fail("forbidden", "Crie uma senha antes de excluir.");
-  await reserveAttempt(c.env, u);
+  await reserveAttempt(c, id);
   if (!(await verifyPassword(password, { hash: u.passwordHash, salt: u.passwordSalt, iters: u.passwordIters })))
     fail("forbidden", "A senha atual não confere.");
-  await db.update(users).set({ failedLogins: 0, lockedUntil: null }).where(eq(users.id, id));
+  await clearAttempts(c, id);
   const [owner] = await db
     .select({ id: groups.id })
     .from(groups)
@@ -117,6 +117,7 @@ privacy.post("/erase", async (c) => {
       .set({
         name: "Conta excluída",
         phone: null,
+        phoneLogin: false,
         email: null,
         googleSub: null,
         avatarKey: null,
@@ -125,8 +126,6 @@ privacy.post("/erase", async (c) => {
         passwordHash: null,
         passwordIters: null,
         passwordSalt: null,
-        failedLogins: 0,
-        lockedUntil: null,
         createdBy: null,
         erasedAt: t,
         updatedAt: t,

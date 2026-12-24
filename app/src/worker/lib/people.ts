@@ -10,7 +10,7 @@ export function toPerson(u: UserRow): Person {
 }
 
 export function toMe(u: UserRow): Me {
-  return { ...toPerson(u), ...(u.email ? { email: u.email } : {}), phone: u.phone, hasPassword: !!u.passwordHash, defaultCurrency: u.defaultCurrency };
+  return { ...toPerson(u), ...(u.email ? { email: u.email } : {}), phone: u.phoneLogin ? u.phone : null, hasPassword: !!u.passwordHash, defaultCurrency: u.defaultCurrency };
 }
 
 /** A amizade é guardada uma vez só, com o par em ordem. */
@@ -26,6 +26,20 @@ export async function areFriends(db: Db, a: string, b: string): Promise<boolean>
     .where(and(eq(friendships.userA, pair.userA), eq(friendships.userB, pair.userB)))
     .limit(1);
   return rows.length > 0;
+}
+
+/** Quem tirou `me` da própria lista. O histórico fica, mas `me` não pode mais envolver essa pessoa. */
+export async function removedBy(db: Db, me: string): Promise<Set<string>> {
+  const rows = await db.select({ a: friendships.userA, b: friendships.userB }).from(friendships).where(or(
+    and(eq(friendships.userA, me), eq(friendships.hiddenB, true)),
+    and(eq(friendships.userB, me), eq(friendships.hiddenA, true)),
+  ));
+  return new Set(rows.map((r) => (r.a === me ? r.b : r.a)));
+}
+
+/** `me` pode lançar, convidar ou avisar `other`: são amigos e `other` não removeu `me`. */
+export async function canInvolve(db: Db, me: string, other: string): Promise<boolean> {
+  return (await areFriends(db, me, other)) && !(await removedBy(db, me)).has(other);
 }
 
 export function friendVisibility(me: string, other: string, hidden: boolean) {

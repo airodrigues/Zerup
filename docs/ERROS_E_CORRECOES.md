@@ -76,3 +76,19 @@ A troca conservava as unidades mínimas sem considerar as casas decimais. Conver
 
 ## 18. Instruções de instalação desatualizadas
 O guia ainda indicava que cadastro e recuperação estavam indisponíveis. A partir da fase 4, distinguir a simulação local do envio real. Ao documentar uma nova instalação, conferir o caminho do banco de teste, o primeiro acesso e o modo usado na compilação e na prévia.
+
+
+## 19. Despesa recusada saía da fila offline
+A recusa do servidor apagava a despesa e deixava só um aviso rápido. Agora a fila guarda o item com o motivo. Nenhum caminho automático pode apagar um lançamento que a pessoa não descartou.
+
+## 20. Subconsulta que lia despesas de todos os usuários
+`IN (SELECT id FROM expenses WHERE ...)` com filtro que não usa índice faz o SQLite montar a lista da tabela inteira. As novidades liam uma linha por despesa do banco. Em consulta frequente, usar EXISTS correlacionado e medir `meta.rows_read`, como em `activity-cost.test.ts`.
+
+## 21. Bloqueio de conta usado contra o próprio dono
+O contador único por conta permitia que qualquer pessoa trancasse outra com cinco erros. Limites de senha combinam rede e conta. Cota global precisa de limite por pessoa ou rede e de reserva para a recuperação de senha.
+
+## 22. Celular único entre todos os usuários
+A unicidade global impedia duas pessoas de terem o mesmo contato e revelava números cadastrados. Dado digitado por terceiro nunca é credencial nem chave única global.
+
+## 23. Remoção de amigo só escondia a lista
+A amizade oculta continuava valendo como autorização. Para agir sobre outra pessoa, usar `canInvolve` ou `ensureNotRemoved`. `areFriends` serve apenas para consultar o histórico.

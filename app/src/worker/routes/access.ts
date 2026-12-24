@@ -1,14 +1,16 @@
-import { and, eq, gt, lt, sql, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { nameSchema } from "../../shared/schemas";
+import { emailPasswordSchema, nameSchema } from "../../shared/schemas";
+import { clearAttempts } from "../auth/attempts";
 import { hashPassword, itersFromEnv } from "../auth/password";
 import { createSession, readSession } from "../auth/session";
 import { emailCodes, users, sessions, pushSubscriptions } from "../db/schema";
 import { fail, readBody, type AppEnv } from "../lib/http";
-import { newId, now, sha256Hex, safeEqual } from "../lib/ids";
+import { checkCode, INVALID_CODE, spendCode, ticketSchema } from "../lib/email-code";
+import { newId, now, sha256Hex } from "../lib/ids";
 import { toMe } from "../lib/people";
-import { meter, throttle } from "../lib/usage";
+import { meterMail, throttle } from "../lib/usage";
 import { googleEnabled } from "./google";
 
 export const access = new Hono<AppEnv>();
@@ -16,13 +18,10 @@ const start = z.object({
   email: z.string().trim().toLowerCase().max(254).email(),
   purpose: z.enum(["register", "reset", "link"]),
 });
-const finish = z.object({
-  id: z.string().uuid(),
-  code: z.string().regex(/^\d{8}$/),
+const finish = ticketSchema.extend({
   name: nameSchema.optional(),
-  password: z.string().min(10).max(200).optional(),
+  password: emailPasswordSchema.optional(),
 });
-const invalid = "Código inválido ou vencido. Solicite outro código se precisar.";
 access.get("/options", (c) => c.json({ demo: __ZERUP_TEST__, google: googleEnabled(c.env) }));
 access.post("/code", async (c) => {
   const { email, purpose } = await readBody(c, start);
@@ -51,7 +50,7 @@ access.post("/code", async (c) => {
     expiresAt: now() + 600000,
     tries: 0,
   };
-  await meter(c, "mail");
+  await meterMail(c, purpose);
   await db
     .insert(emailCodes)
     .values(values)
@@ -75,21 +74,11 @@ access.post("/code", async (c) => {
 access.post("/confirm", async (c) => {
   const body = await readBody(c, finish);
   const db = c.var.db;
-  const [ticket] = await db
-    .update(emailCodes)
-    .set({ tries: sql`tries+1` })
-    .where(and(eq(emailCodes.id, body.id), gt(emailCodes.expiresAt, now()), lt(emailCodes.tries, 5)))
-    .returning();
-  if (!ticket || !safeEqual(ticket.digest, await sha256Hex(body.id + body.code))) fail("invalid", invalid);
-  const { purpose, email, userId } = ticket;
-  if (purpose === "link" && (await readSession(c))?.user.id !== userId) fail("forbidden", invalid);
+  const { purpose, email, userId } = await checkCode(c, body);
+  if (purpose === "link" && (await readSession(c))?.user.id !== userId) fail("forbidden", INVALID_CODE);
   if (purpose !== "link" && !body.password) fail("invalid", "Informe a nova senha.");
   if (purpose === "register" && !body.name) fail("invalid", "Informe seu nome.");
-  const used = await db
-    .delete(emailCodes)
-    .where(and(eq(emailCodes.id, body.id), gt(emailCodes.expiresAt, now())))
-    .returning();
-  if (!used.length) fail("invalid", invalid);
+  await spendCode(c, body.id);
   const t = now();
   if (purpose === "link") {
     const [user] = await db
@@ -106,13 +95,14 @@ access.post("/confirm", async (c) => {
     const [changed] = await db.batch([
       db
         .update(users)
-        .set({ ...password, failedLogins: 0, lockedUntil: null })
+        .set(password)
         .where(and(eq(users.id, userId!), eq(users.email, email)))
         .returning({ id: users.id }),
       db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId!)),
       db.delete(sessions).where(eq(sessions.userId, userId!)),
     ]);
-    if (!changed.length) fail("invalid", invalid);
+    if (!changed.length) fail("invalid", INVALID_CODE);
+    await clearAttempts(c, userId!);
     return c.json({ reset: true });
   }
   const id = newId();

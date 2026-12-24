@@ -32,9 +32,14 @@ peopleRoutes.get("/", async (c) => {
   return c.json({ people });
 });
 
+async function myContact(c: Ctx, phone: string): Promise<UserRow | undefined> {
+  return (await c.var.db.select().from(users)
+    .where(and(eq(users.phone, phone), eq(users.createdBy, c.var.user.id), eq(users.phoneLogin, false))).limit(1))[0];
+}
+
 /**
- * Adiciona alguém pelo nome e, se houver, celular. Mesmo número em qualquer
- * formato cai na mesma pessoa; sem número, é sempre uma pessoa nova.
+ * Adiciona alguém pelo nome e, se houver, celular. O mesmo número em qualquer
+ * formato cai no mesmo contato de quem adiciona; sem número, é sempre uma pessoa nova.
  */
 export async function addPersonFor(c: Ctx, body: { name: string; phone?: string | null }): Promise<{ person: Person; created: boolean }> {
   const me = c.var.user;
@@ -42,9 +47,9 @@ export async function addPersonFor(c: Ctx, body: { name: string; phone?: string 
   if (body.phone != null && body.phone.trim() !== "") {
     phone = normalizePhone(body.phone);
     if (!phone) fail("invalid", "Celular inválido.", { field: "phone" });
-    if (phone === me.phone) fail("invalid", "Este é o seu próprio número.", { field: "phone" });
-    const existing = (await c.var.db.select().from(users).where(eq(users.phone, phone)).limit(1))[0];
-    if (existing && existing.createdBy !== me.id) fail("conflict", "Use um convite ou adicione somente pelo nome.");
+    if (me.phoneLogin && phone === me.phone) fail("invalid", "Este é o seu próprio número.", { field: "phone" });
+    // Só a própria agenda: dizer que outra pessoa conhece o número revelaria quem usa o Zerup.
+    const existing = await myContact(c, phone);
     if (existing) {
       await ensureFriendship(c.var.db, me.id, existing.id);
       return { person: toPerson(existing), created: false };
@@ -153,8 +158,8 @@ peopleRoutes.patch("/:id", async (c) => {
     } else {
       phone = normalizePhone(body.phone);
       if (!phone) fail("invalid", "Celular inválido.", { field: "phone" });
-      const taken = (await c.var.db.select({ id: users.id }).from(users).where(eq(users.phone, phone)).limit(1))[0];
-      if (taken && taken.id !== target.id) fail("conflict", "Este celular já é de outra pessoa no Zerup.", { field: "phone" });
+      const taken = await myContact(c, phone);
+      if (taken && taken.id !== target.id) fail("conflict", "Este celular já está em outro contato seu.", { field: "phone" });
     }
   }
   const t = now();

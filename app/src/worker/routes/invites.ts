@@ -1,13 +1,31 @@
 import { and, eq, gt, isNull, ne } from "drizzle-orm";
 import { Hono } from "hono";
-import { maskPhone, normalizePhone } from "../../shared/phone";
-import { acceptInviteSchema, type InviteInfo } from "../../shared/schemas";
+import { maskPhone } from "../../shared/phone";
+import { emailPasswordSchema, nameSchema, type InviteInfo } from "../../shared/schemas";
 import { hashPassword, itersFromEnv } from "../auth/password";
 import { createSession, readSession } from "../auth/session";
 import { accessRequests, groups, groupMembers, invites, users } from "../db/schema";
+import { checkCode, INVALID_CODE, spendCode, ticketSchema } from "../lib/email-code";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, sha256Hex } from "../lib/ids";
 import { toMe } from "../lib/people";
+
+/**
+ * Quem chega sem conta confirma um e-mail. O link prova que a pessoa foi convidada, não
+ * quem ela é, e o celular foi digitado por outra pessoa: nenhum dos dois vira credencial.
+ */
+const acceptSchema = ticketSchema.extend({ name: nameSchema, password: emailPasswordSchema });
+
+async function verifiedAccount(c: Ctx) {
+  const body = await readBody(c, acceptSchema);
+  const { purpose, email } = await checkCode(c, body);
+  if (purpose !== "register") fail("invalid", INVALID_CODE);
+  const [taken] = await c.var.db.select({ id: users.id }).from(users).where(eq(users.email, email));
+  if (taken) fail("conflict", "E-mail já cadastrado. Entre na sua conta.");
+  await spendCode(c, body.id);
+  const pw = await hashPassword(body.password, itersFromEnv(c.env));
+  return { email, name: body.name, passwordHash: pw.hash, passwordSalt: pw.salt, passwordIters: pw.iters };
+}
 
 /** Rotas públicas: quem abre o link ainda não tem sessão. */
 export const inviteRoutes = new Hono<AppEnv>();
@@ -53,7 +71,6 @@ inviteRoutes.post("/:token/accept", async (c) => {
   const token = c.req.param("token");
   const { invite, user } = await loadInvite(c, token);
   const session = await readSession(c);
-  const body = await readBody(c, acceptInviteSchema);
   const db = c.var.db;
   if (invite.groupId) {
     const groupId = invite.groupId;
@@ -64,17 +81,9 @@ inviteRoutes.post("/:token/accept", async (c) => {
     if (account && (await db.select().from(groupMembers).where(and(eq(groupMembers.groupId, groupId),eq(groupMembers.userId, account.id)))).length)
       fail("conflict", "Você já faz parte deste grupo.");
     if (!account) {
-      const phone = normalizePhone(body.phone ?? "");
-      if (!phone || !body.password || !body.name) fail("invalid","Informe nome, celular e senha ou entre na sua conta.");
-      const pw = await hashPassword(body.password, itersFromEnv(c.env));
       const id = newId();
-      const [taken] = await db.select().from(users).where(eq(users.phone, phone));
-      if (taken && taken.id !== user.id) fail("conflict","Entre com sua conta e abra o convite novamente.");
-      const [,created] = await db.batch([
-        db.update(users).set({phone:null}).where(and(eq(users.id,user.id),eq(users.phone,phone),isNull(users.accountId))),
-        db.insert(users).values({id,accountId:id,phone,name:body.name,registrationStatus:"confirmed",
-          passwordHash:pw.hash,passwordSalt:pw.salt,passwordIters:pw.iters,createdAt:t,updatedAt:t}).returning(),
-      ]);
+      const created = await db.insert(users).values({ ...(await verifiedAccount(c)), id, accountId: id,
+        registrationStatus: "confirmed", createdAt: t, updatedAt: t }).returning();
       account = created[0]!;
       await createSession(c, id);
     }
@@ -88,7 +97,7 @@ inviteRoutes.post("/:token/accept", async (c) => {
   if (session) fail("conflict","Saia da conta atual antes de aceitar.");
   if ((await db.select().from(groupMembers).where(eq(groupMembers.userId,user.id)).limit(1)).length)
     fail("conflict","Peça um convite individual pelo grupo.");
-  const pw = body.password ? await hashPassword(body.password, itersFromEnv(c.env)) : null;
+  const profile = await verifiedAccount(c);
   const t = now();
 
   // Marca o link como usado só se ainda estiver livre: dois aceites simultâneos não passam os dois.
@@ -103,12 +112,9 @@ inviteRoutes.post("/:token/accept", async (c) => {
     c.var.db
       .update(users)
       .set({
-        ...(pw ? { passwordHash: pw.hash, passwordSalt: pw.salt, passwordIters: pw.iters } : {}),
+        ...profile,
         accountId: user.id,
         registrationStatus: "confirmed",
-        failedLogins: 0,
-        lockedUntil: null,
-        ...(body.name !== undefined && invite.kind === "invite" ? { name: body.name } : {}),
         updatedAt: t,
       })
       .where(and(eq(users.id, user.id), invite.kind === "invite" ? ne(users.registrationStatus, "confirmed") : undefined))
