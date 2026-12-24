@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { tr } from "../../shared/locale";
-import type { Me } from "../../shared/schemas";
+import { useQuery } from "@tanstack/react-query";
+import type { ErasurePlan, Me } from "../../shared/schemas";
 import { api, mensagemDe } from "../api";
 import { useSessionChange } from "../queries";
 import { esquecerConta, temPendencias } from "../offline";
-import { Field } from "../ui/Field";
+import { CurrentPinField, Field } from "../ui/Field";
 import { Button } from "../ui/Button";
 import { Language } from "../ui/Language";
 
@@ -48,8 +49,8 @@ export function PrivacyNotice() {
       <h2>{tr("Exportação e exclusão", "Export and deletion")}</h2>
       <p>
         {tr(
-          "Em Conta, você pode baixar seu perfil e registros pessoais. A exclusão remove os dados de acesso e o perfil. Despesas, textos e anexos compartilhados podem permanecer no histórico de outras pessoas. Transfira os grupos e resolva pendências primeiro.",
-          "Download your profile and personal records in Account. Deletion removes sign-in information and your profile. Shared expenses, text and attachments may remain in other people's history. Transfer group ownership and settle pending balances first.",
+          "Em Conta, você pode baixar seu perfil e registros pessoais. A exclusão remove os dados de acesso, o perfil e o celular dos contatos que você cadastrou. Despesas, textos e anexos compartilhados podem permanecer no histórico de outras pessoas. Transfira os grupos que têm outras contas e resolva pendências com elas primeiro.",
+          "Download your profile and personal records in Account. Deletion removes sign-in information, your profile and the phone numbers of contacts you added. Shared expenses, text and attachments may remain in other people's history. First transfer groups that include other accounts and settle balances with them.",
         )}
       </p>
       <Link className="botao" to="/">
@@ -64,6 +65,10 @@ export function PrivacyControls({ me }: { me: Me }) {
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const plan = useQuery({ queryKey: ["erase-plan"], queryFn: () => api<ErasurePlan>("/privacy/erase"), enabled: open, staleTime: 0, gcTime: 0 });
+  const p = plan.data;
+  const blocked = !p || p.transfer.length > 0 || p.balances || p.reports;
   const changed = useSessionChange();
   async function erase(e: FormEvent) {
     e.preventDefault();
@@ -91,26 +96,32 @@ export function PrivacyControls({ me }: { me: Me }) {
       <a className="botao botao--contorno" download="zerup.json" href="/api/privacy/export">
         {tr("Baixar meus dados", "Download my data")} · JSON
       </a>
-      <details className="extras-despesa">
+      <details className="extras-despesa" onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>{tr("Excluir minha conta", "Delete my account")}</summary>
+        <div className="pilha">
         <p>
           {tr(
-            "A exclusão é permanente. Seu acesso, perfil, comentários e Pix serão removidos. O histórico financeiro compartilhado continua sem seu perfil. Antes, transfira seus grupos e resolva saldos e pagamentos.",
-            "Deletion is permanent. Access, profile, comments and Pix will be removed. Shared transactions will remain without your profile. Transfer your groups and settle balances first.",
+            "A exclusão é permanente. Seu acesso, perfil, comentários e Pix serão removidos. O histórico financeiro compartilhado com outras contas continua, sem o seu perfil.",
+            "Deletion is permanent. Access, profile, comments and Pix will be removed. Transactions shared with other accounts will remain without your profile.",
           )}
         </p>
+        {plan.isError && <p className="aviso" role="alert">{mensagemDe(plan.error)}</p>}
+        {p && p.transfer.length > 0 && (
+          <div className="pilha">
+            <p>{tr("Escolha outro responsável para estes grupos. Em cada um, abra Opções → Participantes → Transferir gestão.", "Choose a new owner for these groups. In each one, open Options → Participants → Transfer ownership.")}</p>
+            {p.transfer.map((g) => <Link key={g.id} to={"/grupos/" + g.id}>{g.name}</Link>)}
+          </div>
+        )}
+        {p?.balances && <p>{tr("Você tem saldos em aberto com outras contas, ou um grupo seu ainda tem.", "You have open balances with other accounts, or one of your groups does.")} <Link to="/amigos">{tr("Ver saldos", "View balances")}</Link></p>}
+        {p?.reports && <p>{tr("Há pagamentos aguardando confirmação.", "Some payments are awaiting confirmation.")} <Link to="/grupos">{tr("Ver pagamentos", "View payments")}</Link></p>}
+        {p && p.remove.length > 0 && (
+          <p>{tr("Só você tem acesso a estes grupos, e eles serão excluídos junto: ", "Only you have access to these groups. They will be deleted too: ")}<strong>{p.remove.join(", ")}</strong>.</p>
+        )}
         {!me.hasPassword ? (
-          <p>{tr("Crie uma senha para confirmar a exclusão.", "Create a password to confirm deletion.")}</p>
+          <p>{tr("Crie um PIN para confirmar a exclusão.", "Create a PIN to confirm deletion.")}</p>
         ) : (
           <form className="pilha" onSubmit={erase}>
-            <Field
-              type="password"
-              autoComplete="current-password"
-              rotulo={tr("Senha atual", "Current password")}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
+            <CurrentPinField valor={password} aoMudar={setPassword} />
             <Field
               rotulo={tr("Digite ZERUP para confirmar", "Type ZERUP to confirm")}
               value={confirm}
@@ -122,11 +133,12 @@ export function PrivacyControls({ me }: { me: Me }) {
                 {error}
               </p>
             )}
-            <Button type="submit" variante="perigo" ocupado={busy} disabled={!password || confirm !== "ZERUP"}>
+            <Button type="submit" variante="perigo" ocupado={busy} disabled={blocked || !password || confirm !== "ZERUP"}>
               {tr("Excluir definitivamente", "Delete permanently")}
             </Button>
           </form>
         )}
+        </div>
       </details>
     </section>
   );

@@ -107,7 +107,7 @@ it("protege o cadastro e aceita convidados que entraram sem senha", async () => 
   const person = await call("POST", "/api/people", {cookie:owner,body:{name:"Ana",phone:"11985430067"}});
   const invite = await call("POST", "/api/people/"+person.body.person.id+"/invite", {cookie:owner});
   const guest = await call("POST", "/api/invites/" + invite.body.url.split("/").pop() + "/accept", { body: {} });
-  expect(guest.body.user.hasPassword).toBe(false);
+  expect((await call("GET", "/api/me", { cookie: guest.cookie })).body.user.hasPassword).toBe(false);
   const key = await device();
   const invalid = await begin(guest.cookie!);
   expect((await register(guest.cookie + "; " + invalid.cookie, key.register(invalid.body.challenge, 0x41))).status).toBe(400);
@@ -122,7 +122,7 @@ it("protege o cadastro e aceita convidados que entraram sem senha", async () => 
   expect((await loginVerify(expired.cookie, await key.sign(expired.body.challenge, start.body.user.id, 0))).status).toBe(410);
   await db().prepare("UPDATE sessions SET created_at = 0").run();
   expect((await begin(owner)).status).toBe(403);
-  expect((await begin(owner, "segredo1")).status).toBe(200);
+  expect((await begin(owner, "7391")).status).toBe(200);
   expect((await begin(guest.cookie!)).status).toBe(200);
   const reset = await call("POST", "/api/people/" + guest.body.user.id + "/recovery", { cookie: owner });
   expect(reset.status).toBe(404);

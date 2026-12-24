@@ -1,6 +1,6 @@
 import { Activity as ActivityIcon } from "lucide-react";
 import { Link } from "react-router";
-import { activitySentence } from "../../shared/activity-text";
+import { activitySentence, activityUrl, namesGroup } from "../../shared/activity-text";
 import { formatMoney } from "../../shared/money";
 import type { ActivityItem, Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
@@ -19,19 +19,10 @@ function detalhe(item: ActivityItem): string {
   const partes: string[] = [];
   if (item.kind === "comment_added" && item.data.text) partes.push(`“${item.data.text}”`);
   else if (item.data.costMinor && item.data.currency) partes.push(formatMoney(item.data.costMinor, item.data.currency));
-  if (item.data.groupName && item.kind !== "group_created" && item.kind !== "group_joined") partes.push(item.data.groupName);
+  if (item.data.groupName && !namesGroup(item.kind)) partes.push(item.data.groupName);
   partes.push(instante(item.createdAt));
   return partes.join(", ");
 }
-
-const destino = (item: ActivityItem) =>
-  item.expenseId
-    ? `/despesas/${item.expenseId}`
-    : item.groupId
-      ? `/grupos/${item.groupId}` + (item.kind === "group_closed" ? "?acertos=1" : "")
-      : item.kind === "reminder"
-        ? `/amigos/${item.actor.id}`
-        : "/atividade";
 
 export function ActivityPage({ me }: { me: Me }) {
   const feed = useActivity();
@@ -63,7 +54,7 @@ export function ActivityPage({ me }: { me: Me }) {
           {feed.data.items.map((item) => (
             <li key={item.id}>
               <Link
-                to={destino(item)}
+                to={item.actor.id === me.id && !item.expenseId && !item.groupId ? "/grupos" : activityUrl({ ...item, actorId: item.actor.id })}
                 className={item.read ? "caderneta__linha" : "caderneta__linha caderneta__linha--nova"}
                 onClick={() => {
                   if (!item.read) marcar.mutate({ id: item.id });

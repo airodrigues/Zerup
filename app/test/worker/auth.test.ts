@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { call, db, OWNER, ownerCookie, SETUP_TOKEN } from "./helpers";
+import { call, clearAttempts, db, OWNER, ownerCookie, SETUP_TOKEN } from "./helpers";
 
 describe("instalação", () => {
   it("começa pedindo instalação", async () => {
@@ -67,7 +67,7 @@ describe("sessão", () => {
     expect(a.status).toBe(401);
     expect(b.status).toBe(401);
     expect(a.body.error).toBe(b.body.error);
-    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+    await clearAttempts();
   });
 
   it("sair invalida a sessão", async () => {
@@ -107,7 +107,7 @@ describe("bloqueio por tentativas", () => {
   });
 
   it("passado o bloqueio, a senha certa entra de novo", async () => {
-    await db().prepare("UPDATE users SET locked_until = 1").run();
+    await db().prepare("UPDATE usage_counts SET expires_at = 1 WHERE key LIKE 'login%'").run();
     const res = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
     expect(res.status).toBe(200);
   });
@@ -133,12 +133,12 @@ describe("perfil", () => {
     const cookie = await ownerCookie();
     const errada = await call("POST", "/api/me/password", {
       cookie,
-      body: { current: "naoehessa", next: "novasenha1" },
+      body: { current: "naoehessa", next: "6302" },
     });
     expect(errada.status).toBe(403);
     const ok = await call("POST", "/api/me/password", {
       cookie,
-      body: { current: OWNER.password, next: "novasenha1" },
+      body: { current: OWNER.password, next: "6302" },
     });
     expect(ok.status).toBe(200);
     expect((await call("GET", "/api/me", { cookie })).status).toBe(200);
@@ -146,14 +146,14 @@ describe("perfil", () => {
     const velha = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
     expect(velha.status).toBe(401);
     // volta ao estado inicial para os demais testes do arquivo
-    await call("POST", "/api/me/password", { cookie, body: { current: "novasenha1", next: OWNER.password } });
-    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+    await call("POST", "/api/me/password", { cookie, body: { current: "6302", next: OWNER.password } });
+    await clearAttempts();
   });
 });
 
 describe("bloqueio com tentativas em paralelo", () => {
   it("doze senhas erradas ao mesmo tempo não passam de cinco verificações", async () => {
-    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+    await clearAttempts();
     const tentativas = await Promise.all(
       Array.from({ length: 12 }, (_, i) => call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: "errada" + i } })),
     );
@@ -163,7 +163,7 @@ describe("bloqueio com tentativas em paralelo", () => {
     expect(verificadas + barradas).toBe(12);
     const certa = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: OWNER.password } });
     expect(certa.status).toBe(423);
-    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+    await clearAttempts();
   });
 });
 
@@ -172,7 +172,7 @@ describe("custo da senha muda sem ninguém perder o acesso", () => {
     const { hashPassword } = await import("../../src/worker/auth/password");
     const antiga = await hashPassword(OWNER.password, 300);
     await db()
-      .prepare("UPDATE users SET password_hash = ?, password_salt = ?, password_iters = ?, failed_logins = 0, locked_until = NULL WHERE created_by IS NULL")
+      .prepare("UPDATE users SET password_hash = ?, password_salt = ?, password_iters = ? WHERE created_by IS NULL")
       .bind(antiga.hash, antiga.salt, antiga.iters)
       .run();
 
@@ -186,6 +186,6 @@ describe("custo da senha muda sem ninguém perder o acesso", () => {
     expect(deNovo.status).toBe(200);
     const errada = await call("POST", "/api/auth/login", { body: { phone: OWNER.phone, password: "outra-senha" } });
     expect(errada.status).toBe(401);
-    await db().prepare("UPDATE users SET failed_logins = 0, locked_until = NULL").run();
+    await clearAttempts();
   });
 });

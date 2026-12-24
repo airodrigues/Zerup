@@ -168,7 +168,7 @@ export function useUpdateMe() {
 export function useChangePassword() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: { current?: string; next: string; pin?: boolean }) => api<{ ok: true }>("/me/password", { body }),
+    mutationFn: (body: { current?: string; next: string }) => api<{ ok: true }>("/me/password", { body }),
     // quem acabou de criar a primeira senha passa a "ter senha" sem recarregar
     onSuccess: () => qc.setQueryData(chaves.me, (me: Me | null | undefined) => (me ? { ...me, hasPassword: true } : me)),
   });
@@ -229,10 +229,13 @@ export function useInviteInfo(token: string) {
   });
 }
 
+export type InviteAccepted = { user: Me; groupId: string | null };
+
+/** O link pessoal basta para entrar. Quem já está na própria conta assume o lugar do contato. */
 export function useAcceptInvite(token: string) {
   const changed = useSessionChange();
   return useMutation({
-    mutationFn: (body: { password?: string; name?: string; phone?: string }) => api<{ user: Me; groupId: string | null; pending?: boolean }>(`/invites/${token}/accept`, { body }),
+    mutationFn: () => api<InviteAccepted>(`/invites/${token}/accept`, { body: {} }),
     onSuccess: (res) => changed(res.user),
   });
 }
@@ -307,6 +310,7 @@ export function useGroupAction(groupId: string) {
         | { tipo: "revogarLink" }
         | { tipo: "adicionar"; personId: string }
         | { tipo: "remover"; userId: string }
+        | { tipo: "arquivar"; archived: boolean }
         | { tipo: "excluir" }
         | { tipo: "restaurar" },
     ) => {
@@ -325,6 +329,8 @@ export function useGroupAction(groupId: string) {
           return api<unknown>(`/groups/${groupId}/invite-link?auto=${acao.auto ? 1 : 0}`, { method: "POST" });
         case "revogarLink":
           return api<unknown>(`/groups/${groupId}/invite-link`, { method: "DELETE" });
+        case "arquivar":
+          return api<unknown>(`/groups/${groupId}/archive`, { method: "PUT", body: { archived: acao.archived } });
         case "excluir":
           return api<unknown>(`/groups/${groupId}`, { method: "DELETE" });
         case "restaurar":

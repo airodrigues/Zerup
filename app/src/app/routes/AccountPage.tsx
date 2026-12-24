@@ -12,7 +12,7 @@ import { mensagemDe } from "../api";
 import { InstallButton, useModoInstalar } from "../instalar";
 import { PushSection } from "../push";
 import { BiometricSettings } from "../biometria";
-import { PasswordSheet } from "../senha";
+import { PinSheet, SaveAccessSheet, semLogin } from "../senha";
 import { useLogout, useUpdateMe } from "../queries";
 import { MOEDAS, t } from "../strings";
 import { useLayout, type Layout } from "../layout";
@@ -59,8 +59,8 @@ export function AccountPage({ me }: { me: Me }) {
         </div>
       </div>
 
-      {!me.email && <div className="pagina__bloco">{linkEmail ? <EmailAccess purpose="link" back={()=>setLinkEmail(false)} /> :
-        <Button variante="contorno" onClick={()=>setLinkEmail(true)}>{tr("Vincular e-mail", "Link email")}</Button>}</div>}
+      {!me.email && <div className="pagina__bloco">{linkEmail ? <EmailAccess purpose="link" withPin={!me.hasPassword} back={()=>setLinkEmail(false)} /> :
+        <Button variante="contorno" onClick={()=>setLinkEmail(true)}>{semLogin(me) ? t.conta.salvarAcesso : tr("Vincular e-mail", "Link email")}</Button>}</div>}
       <BiometricSettings me={me} />
       <form className="pagina__bloco pilha pilha--folgada" onSubmit={salvar}>
         <h3>{t.conta.perfil}</h3>
@@ -126,6 +126,7 @@ export function AccountPage({ me }: { me: Me }) {
           {me.hasPassword ? t.conta.trocarSenha : t.conta.criarSenha}
         </Button>
         <Button variante="perigo" icone={<LogOut />} onClick={async () => {
+          if (semLogin(me) && !confirm(tr("Você ainda não salvou um e-mail. Se sair, só volta com biometria ou com um novo link de quem te convidou. Sair mesmo assim?", "You haven't saved an email. You can only return with biometrics or a new link from whoever invited you. Sign out anyway?"))) return;
           const {temPendencias} = await import("../offline");
           if (await temPendencias(me.id).catch(() => true) && !confirm(tr("Pode haver despesas sem sincronizar. Elas ficarão neste aparelho até você entrar novamente. Sair?", "You may have unsynced expenses. They will stay on this device until you sign in again. Sign out?"))) return;
           logout.mutate();
@@ -134,7 +135,9 @@ export function AccountPage({ me }: { me: Me }) {
         </Button>
       </div>
 
-      <PasswordSheet aberta={trocando} aoFechar={() => setTrocando(false)} temSenha={me.hasPassword} />
+      {semLogin(me) && !me.hasPassword
+        ? <SaveAccessSheet me={me} aberta={trocando} aoFechar={() => setTrocando(false)} />
+        : <PinSheet aberta={trocando} aoFechar={() => setTrocando(false)} temPin={me.hasPassword} />}
     </>
   );
 }

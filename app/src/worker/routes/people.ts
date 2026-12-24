@@ -7,9 +7,11 @@ import { requireUser } from "../auth/middleware";
 import { friendships, invites, users, type UserRow } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { newId, now, linkToken, sha256Hex } from "../lib/ids";
+import { canReopen } from "../lib/reach";
 import { areFriends, ensureFriendship, friendOf, toPerson } from "../lib/people";
 
 const INVITE_MS = 7 * 24 * 60 * 60 * 1000;
+const REOPEN_MS = 24 * 60 * 60 * 1000;
 
 export const peopleRoutes = new Hono<AppEnv>();
 peopleRoutes.use(requireUser);
@@ -32,9 +34,14 @@ peopleRoutes.get("/", async (c) => {
   return c.json({ people });
 });
 
+async function myContact(c: Ctx, phone: string): Promise<UserRow | undefined> {
+  return (await c.var.db.select().from(users)
+    .where(and(eq(users.phone, phone), eq(users.createdBy, c.var.user.id), eq(users.phoneLogin, false))).limit(1))[0];
+}
+
 /**
- * Adiciona alguém pelo nome e, se houver, celular. Mesmo número em qualquer
- * formato cai na mesma pessoa; sem número, é sempre uma pessoa nova.
+ * Adiciona alguém pelo nome e, se houver, celular. O mesmo número em qualquer
+ * formato cai no mesmo contato de quem adiciona; sem número, é sempre uma pessoa nova.
  */
 export async function addPersonFor(c: Ctx, body: { name: string; phone?: string | null }): Promise<{ person: Person; created: boolean }> {
   const me = c.var.user;
@@ -42,9 +49,9 @@ export async function addPersonFor(c: Ctx, body: { name: string; phone?: string 
   if (body.phone != null && body.phone.trim() !== "") {
     phone = normalizePhone(body.phone);
     if (!phone) fail("invalid", "Celular inválido.", { field: "phone" });
-    if (phone === me.phone) fail("invalid", "Este é o seu próprio número.", { field: "phone" });
-    const existing = (await c.var.db.select().from(users).where(eq(users.phone, phone)).limit(1))[0];
-    if (existing && existing.createdBy !== me.id) fail("conflict", "Use um convite ou adicione somente pelo nome.");
+    if (me.phoneLogin && phone === me.phone) fail("invalid", "Este é o seu próprio número.", { field: "phone" });
+    // Só a própria agenda: dizer que outra pessoa conhece o número revelaria quem usa o Zerup.
+    const existing = await myContact(c, phone);
     if (existing) {
       await ensureFriendship(c.var.db, me.id, existing.id);
       return { person: toPerson(existing), created: false };
@@ -78,8 +85,8 @@ peopleRoutes.post("/", async (c) => {
   return c.json(await addPersonFor(c, body));
 });
 
-/** Um convite nunca vira recuperação de uma conta ativa. */
-async function friendLink(c: Ctx, kind: InviteKind) {
+/** Convida o contato ou reabre a conta de quem entrou por um link e não tem outro jeito de voltar. */
+async function friendLink(c: Ctx) {
   const me = c.var.user;
   const target = (await c.var.db.select().from(users).where(eq(users.id, c.req.param("id")!)).limit(1))[0];
   if (!target || target.id === me.id || !(await areFriends(c.var.db, me.id, target.id))) {
@@ -87,14 +94,15 @@ async function friendLink(c: Ctx, kind: InviteKind) {
   }
   const membership = await c.env.DB.prepare("SELECT 1 FROM group_members WHERE user_id=? LIMIT 1").bind(target.id).first();
   if (membership && !target.accountId) fail("conflict","Envie o convite pelos participantes do grupo.");
+  const kind = target.accountId ? "reset" : "invite";
   const url = await issueAccessLink(c, target, kind, null);
   const link: InviteLink = { url, whatsappUrl: whatsappLink(target.phone ?? "", inviteMessage(kind, me.name, url)), kind };
   return c.json(link);
 }
 
-peopleRoutes.post("/:id/invite", (c) => friendLink(c, "invite"));
+peopleRoutes.post("/:id/invite", friendLink);
 
-export function checkIssuer(c: Ctx, target: UserRow) {
+function checkIssuer(c: Ctx, target: UserRow) {
   const me = c.var.user;
   if (target.registrationStatus === "confirmed" || target.createdBy !== me.id) {
     fail("forbidden", "Peça a quem adicionou esta pessoa para enviar o link de acesso.");
@@ -103,8 +111,10 @@ export function checkIssuer(c: Ctx, target: UserRow) {
 
 export async function issueAccessLink(c: Ctx, target: UserRow, kind: InviteKind, groupId: string | null) {
   const me = c.var.user;
-  if (!groupId) checkIssuer(c, target);
-  if (kind !== "invite" || target.accountId || target.erasedAt) {
+  if (kind === "reset") {
+    if (!(await canReopen(c, me.id, target))) fail("forbidden", "Esta pessoa já cuida do próprio acesso ao Zerup.");
+  } else if (!groupId) checkIssuer(c, target);
+  if ((kind === "invite" && target.accountId) || target.erasedAt) {
     fail("conflict", "O cadastro mudou. Atualize a página e tente novamente.");
   }
   const token = linkToken(32);
@@ -122,7 +132,7 @@ export async function issueAccessLink(c: Ctx, target: UserRow, kind: InviteKind,
       userId: target.id,
       createdBy: me.id,
       kind,
-      expiresAt: t + INVITE_MS,
+      expiresAt: t + (kind === "reset" ? REOPEN_MS : INVITE_MS),
       createdAt: t,
     }),
     c.var.db
@@ -153,8 +163,8 @@ peopleRoutes.patch("/:id", async (c) => {
     } else {
       phone = normalizePhone(body.phone);
       if (!phone) fail("invalid", "Celular inválido.", { field: "phone" });
-      const taken = (await c.var.db.select({ id: users.id }).from(users).where(eq(users.phone, phone)).limit(1))[0];
-      if (taken && taken.id !== target.id) fail("conflict", "Este celular já é de outra pessoa no Zerup.", { field: "phone" });
+      const taken = await myContact(c, phone);
+      if (taken && taken.id !== target.id) fail("conflict", "Este celular já está em outro contato seu.", { field: "phone" });
     }
   }
   const t = now();

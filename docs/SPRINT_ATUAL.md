@@ -2,7 +2,7 @@
 
 ## Entrega para avaliação
 
-A referência atual está em [Fases 4 a 7](#fases-4-a-7--avaliação-integrada-local--17122026). Os registros anteriores documentam a evolução do produto. O código e a documentação ficam na branch `main` do [GitHub privado do Zerup](https://github.com/airodrigues/Zerup). O envio do código é independente da ativação do serviço em produção.
+A referência atual está em [Bloqueadores do beta](#bloqueadores-do-beta--24122026), sobre a entrega das [Fases 4 a 7](#fases-4-a-7--avaliação-integrada-local--17122026). Os registros anteriores documentam a evolução do produto. O código e a documentação ficam na branch `main` do [GitHub privado do Zerup](https://github.com/airodrigues/Zerup). O envio do código é independente da ativação do serviço em produção.
 
 A revisão para integração confirmou a compilação normal, a verificação completa de tipos e os 318 testes em 31 arquivos. O Vite ainda aponta o tamanho do pacote e a importação estática e dinâmica de `offline.tsx`.
 
@@ -67,3 +67,36 @@ Alexandre aprovou a v2 e pediu uma única rodada de testes ao final da fase 7. A
 - Fase 7. Exportação, exclusão com preservação do histórico compartilhado, aviso de privacidade e termos preliminares, painel técnico e limites de consumo.
 - Verificação. Migração 0011 aplicada somente nas duas bases locais. TypeScript, build de teste e 318 testes em 31 arquivos passaram. Chromium confirmou cadastro, login anterior por celular, recuperação, convite com aprovação em outro perfil, idioma, exportação, exclusão, geração e revogação de QR e reenvio offline de uma despesa após fechar a aba. O código de teste não foi encontrado no Worker da compilação normal verificada.
 - Pendências antes da publicação. Ativar e validar e-mail e Google com credenciais autorizadas, revisar proteção contra abuso, retenção e textos jurídicos, escolher canal de suporte, aferir custos reais e testar passkeys, push, leitura de recibos e instalação/offline com HTTPS e aparelhos físicos. Próxima etapa após o retorno de Alexandre é a fase 8.
+
+## Bloqueadores do beta · 24/12/2026
+
+Revisão independente apontou seis problemas a resolver antes de um beta público. Corrigidos localmente, sem deploy.
+
+- Fila offline preserva o que o servidor recusa. Novidades com custo independente do tamanho do banco. Limites de senha por rede e conta. Cotas com limite por rede e por conta e reserva para recuperação. Remoção de amigo com efeito no servidor. Alexandre decidiu que contas novas se identificam por e-mail confirmado e o celular vira contato.
+- Migrações 0012 e 0013 aplicadas somente na base de teste local. Conferido que a migração marca contas antigas para entrar pelo celular.
+- O convite de amigo pode ser aceito por quem já tem conta, com transferência das despesas diretas.
+- TypeScript, build e 348 testes em 33 arquivos passaram. Chromium em 375 px confirmou convite de grupo, convite de amigo com e sem conta e revisão de despesa recusada.
+- Pendente. Avaliar Turnstile contra abuso distribuído. Calibrar em homologação os limites por rede, que podem atingir celulares atrás do mesmo IPv4. O envio real e o IP real do visitante ainda não foram exercitados. Seguem abertos os itens importantes da revisão, entre eles sair do grupo pela tela, aviso de pagamento ao credor, textos em português no modo inglês, exclusão de conta com grupo sem outra conta, CI e ambiente de homologação.
+
+## Decisões de produto · 24/12/2026
+
+Respostas de Alexandre às dúvidas da revisão.
+
+- Infraestrutura. Usar os recursos do plano Workers Paid de US$ 5, que Alexandre já assina. A autorização explícita para criar recursos remotos, DNS e deploy continua necessária.
+- Beta somente no Brasil. O inglês fica para depois.
+- Qualquer membro continua podendo corrigir despesas do grupo.
+- Viagem é o uso principal por enquanto.
+- A paleta laranja com DM Sans (PlumaByte v2) é a identidade definitiva e substitui Cream e Petrol do briefing.
+- O Zerup será sempre gratuito e de código aberto, com licença MIT e repositório público. Nenhuma chave entra em arquivo versionado. Manter limites por conta e por rede para conter o custo.
+- Contas novas se identificam por e-mail confirmado, exceto quem recebe um convite pessoal, que entra direto com um toque e pode salvar e-mail e PIN depois.
+- A senha de dez caracteres deu lugar a um PIN de quatro números, porque o público é leigo e o app não movimenta dinheiro. Em troca, PINs óbvios são recusados e a conta aceita dez erros por dia. Um PIN não resiste a um vazamento do banco; avaliar um segredo do servidor no hash antes do beta aberto.
+
+## Caminho até o beta · 24/12/2026
+
+1. **Avisos e saída do grupo. Concluído localmente.** Pagamento informado e contestado, convite aceito e pedido de entrada chegam ao feed e ao push. Sair do grupo com saldo pendente funciona pela tela. TypeScript, build e 357 testes em 34 arquivos passaram. Chromium em 375 px confirmou a saída, o acerto posterior, o aviso e a contestação. Push real só pode ser conferido em homologação.
+2. **Viagem em andamento. Concluído localmente.** Pix com o grupo aberto e entre amigos, com permissão de quem recebe. Arquivamento pessoal de grupos. Exclusão de conta sem apagar despesa por despesa. Página de quem só é conhecido por um grupo sem ações que falhavam. TypeScript, build e 365 testes em 35 arquivos passaram, e Chromium em 375 px confirmou os fluxos. Migração 0014. Para a revisão jurídica: grupos excluídos junto com a conta ficam inacessíveis, mas as linhas permanecem no banco sem expurgo.
+3. **Preparação para publicar. Concluído localmente.** Envio pela Cloudflare, conferido na simulação do Wrangler. Cabeçalhos de segurança, conferidos no Chromium com a compilação normal, sem bloqueios em cadastro, mesa ao vivo, imagens e service worker. Inglês desligado. Hono atualizado, duas fontes sem uso removidas e nenhuma vulnerabilidade conhecida em produção. 374 testes em 37 arquivos passaram. O fluxo do GitHub está escrito, mas só roda depois de enviado.
+4. **Homologação no ar desde 24/12/2026** em https://zerup-teste.plumabyte.app, autorizada por Alexandre. Conferidos HTTPS, banco, cabeçalhos, recusa de outra origem, painel técnico com chave, registros DNS do remetente e login com o custo real de senha. O cadastro abre direto, sem código de instalação. Falta o teste no celular: e-mail real, push, biometria, recibo por IA e app instalado. Passos em [Operação](DEPLOY_E_OPERACAO.md#homologação). Definir endereço, remetente (`MAIL_FROM`), `PASSKEY_ORIGIN`, chaves de push, `OPS_TOKEN` e binding de IA.
+   - Retorno do teste de Alexandre. O e-mail real chegou. Tela do grupo igualada ao Rachaí por um print: barra de baixo, topo, saldos de todos, selo e cores. Transporte e lazer antes de casa. Vistoria completa feita com o código do Rachaí e os dois apps lado a lado; acabamento copiado para o app todo, com o cartão Saldo geral mantido por decisão dele. 377 testes passaram e o Chromium confirmou 320, 375 e 1200 px e os dois temas.
+   - Teste no celular concluído por Alexandre em 24/12/2026, sem falhas relatadas. Entrada direta pelo convite, PIN de quatro números, painel de operação e telas largas já estavam nessa versão.
+5. Beta com um grupo pequeno, após revisão dos textos de privacidade.

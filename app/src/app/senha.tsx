@@ -1,57 +1,41 @@
 import { tr } from "../shared/locale";
 import { KeyRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { PASSWORD_MIN } from "../shared/schemas";
+import { useState, type FormEvent, type ReactNode } from "react";
+import type { Me } from "../shared/schemas";
 import { mensagemDe } from "./api";
+import { useKeys } from "./biometria";
 import { useChangePassword } from "./queries";
+import { EmailAccess } from "./routes/EmailAccess";
 import { t } from "./strings";
 import { useToast } from "./ui/bits";
 import { Button } from "./ui/Button";
-import { Field, PinField } from "./ui/Field";
+import { CurrentPinField, NewPinFields } from "./ui/Field";
 import { Sheet } from "./ui/Sheet";
 
-/**
- * Quem entra pelo link de convite começa sem senha. A senha é opcional, mas é o
- * que permite entrar em outro aparelho (ou no app instalado no iPhone, que não
- * herda o login do Safari) sem pedir um link novo.
- */
-const DISPENSADO = "zerup-senha-dispensada";
+const DISPENSADO = "zerup-acesso-dispensado";
 
-/** Criar a senha (quem não tem) ou trocar (quem tem, informando a atual). */
-export function PasswordSheet({ aberta, aoFechar, temSenha, pin = false }: { aberta: boolean; aoFechar: () => void; temSenha: boolean; pin?: boolean }) {
+/** Criar o PIN (quem não tem) ou trocar (quem tem, informando o atual). */
+export function PinSheet({ aberta, aoFechar, temPin }: { aberta: boolean; aoFechar: () => void; temPin: boolean }) {
   const change = useChangePassword();
   const avisar = useToast();
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [erro, setErro] = useState<string | null>(null);
-  const titulo = pin ? "Trocar PIN" : temSenha ? t.conta.trocarSenha : t.conta.criarSenha;
+  const titulo = temPin ? t.conta.trocarSenha : t.conta.criarSenha;
 
   function fechar() {
     setCurrent("");
     setNext("");
-    setConfirm("");
-    setErro(null);
     change.reset();
     aoFechar();
   }
 
   function enviar(e: FormEvent) {
     e.preventDefault();
-    if (pin && next !== confirm) {
-      setErro(tr("Os PINs não coincidem.", "The PINs do not match."));
-      return;
-    }
-    if (next.length < PASSWORD_MIN) {
-      setErro(t.campos.senhaCurta);
-      return;
-    }
-    setErro(null);
     change.mutate(
-      { ...(temSenha ? { current } : {}), next, pin },
+      { ...(temPin ? { current } : {}), next },
       {
         onSuccess: () => {
-          avisar(pin ? "PIN atualizado." : temSenha ? t.conta.senhaTrocada : t.conta.senhaCriada);
+          avisar(temPin ? t.conta.senhaTrocada : t.conta.senhaCriada);
           fechar();
         },
       },
@@ -60,80 +44,75 @@ export function PasswordSheet({ aberta, aoFechar, temSenha, pin = false }: { abe
 
   return (
     <Sheet aberta={aberta} aoFechar={fechar} titulo={titulo}>
-      <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
+      {/* some ao fechar: os números digitados não voltam na próxima vez */}
+      {aberta && <form className="pilha pilha--folgada" onSubmit={enviar} noValidate>
         {change.isError && <p className="aviso" role="alert">{mensagemDe(change.error)}</p>}
-        {!temSenha && <p className="texto-2">{t.conta.criarSenhaTexto}</p>}
+        {!temPin && <p className="texto-2">{t.conta.criarSenhaTexto}</p>}
         <div className="pilha">
-          {temSenha && (
-            <Field
-              rotulo={pin ? "Senha ou PIN atual" : t.campos.senhaAtual}
-              type="password"
-              autoComplete="current-password"
-              value={current}
-              onChange={(e) => setCurrent(e.target.value)}
-              autoFocus
-            />
-          )}
-          {pin ? <>
-            <PinField rotulo={tr("Novo PIN", "New PIN")} ajuda={tr("Use 6 dígitos.", "Use 6 digits.")} valor={next} aoMudar={setNext} />
-            <PinField rotulo={tr("Confirme o PIN", "Confirm PIN")} erro={erro} valor={confirm} aoMudar={setConfirm} />
-          </> : <Field
-            rotulo={temSenha ? t.campos.senhaNova : t.campos.senha}
-            ajuda={t.campos.senhaAjuda}
-            erro={erro}
-            type="password"
-            autoComplete="new-password"
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-          />}
+          {temPin && <CurrentPinField valor={current} aoMudar={setCurrent} autoFocus />}
+          <NewPinFields rotulo={tr("Novo PIN", "New PIN")} aoMudar={setNext} />
         </div>
-        <Button type="submit" largo ocupado={change.isPending} disabled={(temSenha && !current) || !next || (pin && (next.length !== 6 || confirm.length !== 6))}>
+        <Button type="submit" largo ocupado={change.isPending} disabled={(temPin && !current) || !next}>
           {titulo}
         </Button>
-      </form>
+      </form>}
     </Sheet>
   );
 }
 
-/** O convite da página inicial para criar a senha; só para quem ainda não tem e não dispensou. */
-export function useFaixaSenha(temSenha: boolean): [boolean, () => void] {
+/** Sem e-mail nem celular de login, a pessoa só volta por biometria ou com um novo link de quem a convidou. */
+export const semLogin = (me: Me) => !me.email && !me.phone;
+
+/** Salva o e-mail e, para quem ainda não tem, o PIN. Um PIN sozinho não serve para entrar de novo. */
+export function SaveAccessSheet({ me, aberta, aoFechar }: { me: Me; aberta: boolean; aoFechar: () => void }) {
+  return (
+    <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.conta.salvarAcesso}>
+      {aberta && <EmailAccess purpose="link" withPin={!me.hasPassword} onLinked={aoFechar} />}
+    </Sheet>
+  );
+}
+
+/** Lembra de salvar o acesso, uma vez por visita. Não aparece para quem já tem como voltar. */
+export function AccessCard({ me, senao }: { me: Me; senao?: ReactNode }) {
+  const pendente = semLogin(me) || !me.hasPassword;
   const [dispensado, setDispensado] = useState(() => {
     try {
-      return localStorage.getItem(DISPENSADO) === "1";
+      return sessionStorage.getItem(DISPENSADO) === "1";
     } catch {
       return false;
     }
   });
-  const dispensar = () => {
+  const [aberto, setAberto] = useState(false);
+  const chaves = useKeys(me.id, pendente && !dispensado);
+  if (!pendente || dispensado || chaves.data?.keys.length) return senao ?? null;
+  if (chaves.isPending) return null;
+
+  function dispensar() {
     setDispensado(true);
     try {
-      localStorage.setItem(DISPENSADO, "1");
+      sessionStorage.setItem(DISPENSADO, "1");
     } catch {
-      // sem armazenamento, o convite volta na próxima visita
+      // sem armazenamento, o aviso volta na próxima tela
     }
-  };
-  return [!temSenha && !dispensado, dispensar];
-}
+  }
 
-export function PasswordCard({ aoDispensar }: { aoDispensar: () => void }) {
-  const [criando, setCriando] = useState(false);
   return (
     <aside className="pagina__bloco">
       <div className="via-instalar via-instalar--aviso">
         <div>
           <p className="via-instalar__titulo">{t.conta.senhaCartaoTitulo}</p>
-          <p className="via-instalar__texto">{t.conta.criarSenhaTexto}</p>
+          <p className="via-instalar__texto">{semLogin(me) ? t.conta.salvarAcessoTexto : t.conta.criarSenhaTexto}</p>
         </div>
         <div className="linha-acoes">
-          <Button icone={<KeyRound />} onClick={() => setCriando(true)}>
-            {t.conta.criarSenha}
-          </Button>
-          <Button variante="quieto" onClick={aoDispensar}>
-            {t.instalarApp.agoraNao}
-          </Button>
+          <Button icone={<KeyRound />} onClick={() => setAberto(true)}>{t.conta.salvarAcesso}</Button>
+          <Button variante="quieto" onClick={dispensar}>{t.instalarApp.agoraNao}</Button>
         </div>
       </div>
-      <PasswordSheet aberta={criando} aoFechar={() => setCriando(false)} temSenha={false} />
+      {semLogin(me) ? (
+        <SaveAccessSheet me={me} aberta={aberto} aoFechar={() => setAberto(false)} />
+      ) : (
+        <PinSheet aberta={aberto} aoFechar={() => setAberto(false)} temPin={false} />
+      )}
     </aside>
   );
 }

@@ -12,7 +12,7 @@ async function trip() {
 
 const lookup = (url: string) => "/api/invites/" + url.split("/").pop();
 
-it("vinculação aprovada preserva uma despesa lançada antes do primeiro acesso", async () => {
+it("a entrada pelo convite preserva uma despesa lançada antes do primeiro acesso", async () => {
   const { cookie, path, issue, id } = await trip();
   const link = await issue({ name: "Ricardo", phone: "(81) 99999-1001" });
   expect(link.status).toBe(200);
@@ -34,12 +34,9 @@ it("vinculação aprovada preserva uma despesa lançada antes do primeiro acesso
   expect((await call("GET", endpoint)).body).toMatchObject({ groupName: "Recife", trip: true, name: "Ricardo" });
   expect((await call("GET", endpoint)).status).toBe(200);
   expect((await call("POST", endpoint + "/accept", { cookie, body: {} })).status).toBe(409);
-  const accepted = await call("POST", endpoint + "/accept", { body: {name:"Ricardo",phone:"81999991001",password:"segredo1"} });
-  expect(accepted.status).toBe(202);
-  expect((await call("GET",path,{cookie:accepted.cookie})).status).toBe(404);
-  const request = (await call("GET",path,{cookie})).body.group.requests[0];
-  expect(request.participant).toBe(guest);
-  expect((await call("POST",path+"/requests/"+request.id,{cookie,body:{approve:true}})).status).toBe(200);
+  const accepted = await call("POST", endpoint + "/accept", { body: {} });
+  expect(accepted.status).toBe(200);
+  expect(accepted.body.user.phone).toBeNull();
   const after = (await call("GET", path, { cookie: accepted.cookie })).body.group;
   expect(after.pendingInviteIds).toEqual([]);
   expect(after.myBalances).toEqual([{ currency: "BRL", amountMinor: -8000 }]);

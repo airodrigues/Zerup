@@ -1,4 +1,4 @@
-import { meter } from "../lib/usage";
+import { meterFor } from "../lib/usage";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { DEFAULT_CATEGORY } from "../../shared/categories";
@@ -16,7 +16,7 @@ import { expenses, groupMembers, groups, shares } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { linkToken, newId, now } from "../lib/ids";
 import { isMember, memberIds, peopleByIds } from "../lib/ledger";
-import { areFriends, orderedPair } from "../lib/people";
+import { canInvolve } from "../lib/people";
 import { announce, checkContext } from "./expenses";
 import { addPersonFor } from "./people";
 
@@ -63,7 +63,7 @@ liveRoutes.post("/", async (c) => {
     const friends = [...new Set(body.friendIds)].filter((id) => id !== me.id);
     if (friends.length === 0) fail("invalid", "Escolha pelo menos uma pessoa para dividir.");
     for (const id of friends) {
-      if (!(await areFriends(db, me.id, id))) fail("invalid", "Há alguém que não está na sua lista de amigos.");
+      if (!(await canInvolve(db, me.id, id))) fail("invalid", "Há alguém que não está na sua lista de amigos.");
     }
     participantIds = [me.id, ...friends];
   }
@@ -85,7 +85,7 @@ liveRoutes.post("/", async (c) => {
     closedExpenseId: null,
     createdAt: now(),
   };
-  await meter(c,"live");
+  await meterFor(c, "live");
   await liveStub(c.env, id).init(state);
   return c.json({ state });
 });

@@ -55,7 +55,7 @@ function AccountRoutes() {
         <Route element={<AppShell key={user.id} me={user} />}>
           <Route path="/amigos" element={<FriendsPage me={user} />} />
           <Route path="/amigos/:id" element={<FriendPage me={user} />} />
-          <Route path="/grupos" element={<GroupsPage />} />
+          <Route path="/grupos" element={<GroupsPage me={user} />} />
           <Route path="/grupos/:id" element={<GroupPage me={user} />} />
           <Route path="/grupos/:id/totais" element={<TotalsPage me={user} />} />
           <Route path="/despesas/nova" element={<ExpenseFormPage me={user} />} />

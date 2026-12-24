@@ -16,6 +16,10 @@ export const FRASES_ATIVIDADE = en ? {
   group_created: (q:string,g:string)=>q+" created “"+g+"”",
   group_joined: (p:string,g:string)=>p+" joined “"+g+"”",
   reminder: (q:string)=>q+" sent a reminder",
+  payment_reported: (q:string)=>q+" reported a payment",
+  payment_disputed: (q:string)=>q+" did not recognize a payment",
+  invite_accepted: (q:string)=>q+" accepted the invitation",
+  join_requested: (q:string,g:string)=>q+" asked to join “"+g+"”",
 } : {
   expense_created: (q: string, d: string) => `${q} lançou “${d}”`,
   expense_updated: (q: string, d: string) => `${q} editou “${d}”`,
@@ -26,6 +30,10 @@ export const FRASES_ATIVIDADE = en ? {
   group_created: (q: string, g: string) => `${q} criou o grupo “${g}”`,
   group_joined: (p: string, g: string) => `${p} entrou no grupo “${g}”`,
   reminder: (q: string) => `${q} mandou um lembrete`,
+  payment_reported: (q: string) => `${q} informou um pagamento`,
+  payment_disputed: (q: string) => `${q} não reconheceu um pagamento`,
+  invite_accepted: (q: string) => `${q} aceitou o convite`,
+  join_requested: (q: string, g: string) => `${q} pediu para entrar em “${g}”`,
 };
 
 export const firstName = (name: string): string => name.trim().split(/\s+/)[0] ?? name;
@@ -52,9 +60,25 @@ export function activitySentence(kind: ActivityKind, quem: string, data: Activit
       return FRASES_ATIVIDADE.group_joined(data.personName ? firstName(data.personName) : quem, data.groupName ?? "");
     case "group_closed":
       return en ? "Group closed · View payments" : "Conta encerrada · Ver seus acertos";
+    case "join_requested":
+      return FRASES_ATIVIDADE.join_requested(quem, data.groupName ?? "");
     case "reminder":
-      return FRASES_ATIVIDADE.reminder(quem);
+    case "payment_reported":
+    case "payment_disputed":
+    case "invite_accepted":
+      return FRASES_ATIVIDADE[kind](quem);
   }
+}
+
+/** O nome do grupo já está na frase destes avisos; repetir embaixo seria ruído. */
+export const namesGroup = (kind: ActivityKind) => kind === "group_created" || kind === "group_joined" || kind === "join_requested";
+
+/** Onde a pessoa resolve o assunto do aviso. */
+export function activityUrl(item: { kind: ActivityKind; actorId: string; expenseId?: string | null; groupId?: string | null }): string {
+  if (item.kind === "payment_reported") return "/grupos";
+  if (item.expenseId) return `/despesas/${item.expenseId}`;
+  if (item.groupId) return `/grupos/${item.groupId}` + (item.kind === "group_closed" ? "?acertos=1" : "");
+  return ["reminder", "payment_disputed", "invite_accepted"].includes(item.kind) ? `/amigos/${item.actorId}` : "/atividade";
 }
 
 export type PushNote = { title: string; body: string; url: string; tag: string };
@@ -75,18 +99,12 @@ export function activityNote(fact: {
   if (fact.kind === "comment_added" && data.text) partes.push(`“${data.text}”`);
   else if (fact.kind === "reminder") partes.push("Abra o Zerup para ver o que falta acertar.");
   else if (data.costMinor && data.currency) partes.push(formatMoney(data.costMinor, data.currency));
-  if (data.groupName && fact.kind !== "group_created" && fact.kind !== "group_joined") partes.push(data.groupName);
-  const url = fact.expenseId
-    ? `/despesas/${fact.expenseId}`
-    : fact.groupId
-      ? `/grupos/${fact.groupId}` + (fact.kind === "group_closed" ? "?acertos=1" : "")
-      : fact.kind === "reminder"
-        ? `/amigos/${fact.actorId}`
-        : "/atividade";
+  if (data.groupName && !namesGroup(fact.kind)) partes.push(data.groupName);
+  const corpo = partes.join(", ") + (fact.kind === "payment_reported" ? (en ? ". Confirm if you received it." : ". Confirme se você recebeu.") : "");
   return {
     title: cortar(activitySentence(fact.kind, firstName(fact.actorName), data), 110),
-    body: cortar(partes.join(", "), 180),
-    url,
+    body: cortar(corpo, 180),
+    url: activityUrl(fact),
     // mesma etiqueta = a notificação nova troca a antiga do mesmo assunto, em vez de empilhar
     tag: fact.expenseId ?? fact.groupId ?? `${fact.kind}-${fact.actorId}`,
   };

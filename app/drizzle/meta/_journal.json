@@ -85,6 +85,27 @@
       "when": 1797554724166,
       "tag": "0011_public_access",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798124844664,
+      "tag": "0012_celular_contato",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1798124847734,
+      "tag": "0013_limites_por_rede",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798126968193,
+      "tag": "0014_arquivar_grupo",
+      "breakpoints": true
     }
   ]
 }

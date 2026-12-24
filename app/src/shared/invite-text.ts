@@ -18,14 +18,14 @@ export function wifiInviteUrl(url: string, host = typeof __ZERUP_WIFI_HOST__ ===
 export function inviteMessage(kind: InviteKind, inviterName: string, url: string): string {
   const link = wifiInviteUrl(url);
   if (kind === "reset") {
-    return `Entre de novo no Zerup. O link é de uso único e vale por 1 hora.\n\n${link}`;
+    return `Entre de novo no Zerup. O link é só seu, vale uma vez e por 24 horas.\n\n${link}`;
   }
-  return `${inviterName} te chamou para dividir as contas no Zerup. O convite é de uso único e vale por 7 dias.\n\n${link}`;
+  return `${inviterName} te chamou para dividir as contas no Zerup. É só tocar no link para entrar, sem senha. Ele é só seu, vale uma vez e por 7 dias.\n\n${link}`;
 }
 
 export function personalMessage(inviter: string, group: string, url: string, firstAccess: boolean): string {
   const note = firstAccess
-    ? "Solicite acesso com sua conta. O convite é pessoal e vale por 7 dias."
+    ? "É só tocar no link para entrar, sem senha. Ele é só seu, vale uma vez e por 7 dias."
     : "Abra o grupo com sua conta do Zerup.";
   return `${inviter} adicionou você ao grupo “${group}” no Zerup.\n\n${note}\n\n${wifiInviteUrl(url)}`;
 }

@@ -3,8 +3,8 @@ import { dehydrate, hydrate, useQueryClient, type QueryClient } from "@tanstack/
 import { del, get, set } from "idb-keyval";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExpenseInput } from "../shared/schemas";
-import { api, ApiError } from "./api";
-import { enqueue, flush, type OutboxStore, type Pending, type SendResult } from "../shared/outbox";
+import { api, ApiError, mensagemDe } from "./api";
+import { discard, enqueue, flush, retry, type OutboxStore, type Pending, type SendResult } from "../shared/outbox";
 import { useRefreshLedger } from "./queries";
 import { t } from "./strings";
 import { useToast } from "./ui/bits";
@@ -42,7 +42,7 @@ export function manterCache(qc: QueryClient): void {
         // convite e divisão ao vivo são passageiros; o resto é o que a pessoa quer ver sem rede
         shouldDehydrateQuery: (q) =>
           q.state.status === "success" &&
-          !["invite", "group-invite", "live", "setup", "passkeys", "pix", "payment-reports","access-options"].includes(String(q.queryKey[0])) &&
+          !["invite", "group-invite", "live", "setup", "passkeys", "pix", "payment-reports","access-options","erase-plan"].includes(String(q.queryKey[0])) &&
           // "ninguém logado" não é algo a lembrar: só a conta de quem entrou fica guardada
           !(q.queryKey[0] === "me" && q.state.data === null),
       });
@@ -91,17 +91,18 @@ async function enviar(userId:string, body: ExpenseInput): Promise<SendResult> {
     await api("/expenses", { body, account: userId });
     return "sent";
   } catch (err) {
-    if (err instanceof ApiError && (err.code === "network" || err.status >= 500 || err.status === 401 || err.status === 412)) return "offline";
-    return "rejected";
+    // sessão vencida, outra conta na aba ou excesso de pedidos passam: a despesa segue na fila
+    if (err instanceof ApiError && (err.code === "network" || err.status >= 500 || [401, 408, 412, 423, 429].includes(err.status))) return "offline";
+    return { rejected: mensagemDe(err) };
   }
 }
 
 /**
  * Mantém a fila andando: tenta enviar ao abrir o app, quando a conexão volta e
- * de tempos em tempos. Devolve quantas despesas ainda esperam.
+ * de tempos em tempos. Devolve o que ainda está guardado: a caminho ou recusado.
  */
-export function useOutbox(userId: string): number {
-  const [pendentes, setPendentes] = useState(0);
+export function useOutbox(userId: string) {
+  const [fila, setFila] = useState<Pending[]>([]);
   const enviando = useRef(false);
   const refresh = useRefreshLedger();
   const avisar = useToast();
@@ -122,17 +123,13 @@ export function useOutbox(userId: string): number {
 
   const rodar = useCallback(async () => {
     const store = storeFor(userId);
-    const antes = (await store.read()).length;
-    if (antes === 0) {
-      setPendentes(0);
-      return;
-    }
-    if (!navigator.onLine) {
-      setPendentes(antes);
+    const antes = await store.read();
+    if (!navigator.onLine || !antes.some((p) => !p.error)) {
+      setFila(antes);
       return;
     }
     const r = await flush(store, body => enviar(userId, body));
-    setPendentes(r.left);
+    setFila(await store.read());
     if (r.sent > 0) {
       avisar(t.offline.enviadas(r.sent));
       void refresh();
@@ -156,7 +153,16 @@ export function useOutbox(userId: string): number {
     };
   }, [tentar, qc]);
 
-  return pendentes;
+  const mexer = async (acao: typeof retry, guid: string) => {
+    await acao(storeFor(userId), guid);
+    window.dispatchEvent(new Event(AVISO));
+  };
+  return {
+    esperando: fila.filter((p) => !p.error).length,
+    recusadas: fila.filter((p) => p.error),
+    tentarDeNovo: (guid: string) => mexer(retry, guid),
+    descartar: (guid: string) => mexer(discard, guid),
+  };
 }
 
 /** `true` quando o navegador diz que está sem rede. */

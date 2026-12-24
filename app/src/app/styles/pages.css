@@ -126,6 +126,11 @@
     border-radius: var(--raio-controle);
   }
 }
+@media (max-width: 899px) {
+  .espaco-flutuante {
+    height: 80px;
+  }
+}
 .casca--com-flutuante .casca__conteudo {
   padding-bottom: 88px;
 }
@@ -203,29 +208,28 @@
 }
 
 .segmentado {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding: 4px;
-  border-radius: var(--raio-pilula);
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--raio-controle);
   background: var(--folha-2);
   border: 1px solid var(--pauta);
 }
 .segmentado__opcao {
-  flex: 1 0 auto;
-  min-height: 38px;
-  padding: 6px 10px;
+  min-height: 40px;
+  padding: 0 var(--e2);
   border: 0;
-  border-radius: var(--raio-pilula);
+  border-radius: 9px;
   background: transparent;
   color: var(--tinta-2);
-  font-weight: 550;
-  font-size: 14px;
+  font-weight: 650;
+  font-size: 0.9375rem;
 }
 .segmentado__opcao[aria-pressed="true"] {
-  background: var(--caneta);
-  color: var(--sobre-caneta);
-  font-weight: 750;
+  background: var(--via-amarela);
+  color: var(--sobre-via);
 }
 
 .fichas {
@@ -629,7 +633,19 @@ a.ficha--fixa:hover {
   font-weight: 650;
   font-size: 0.9375rem;
 }
+.faixa-rede--erro {
+  display: block;
+  width: calc(100% - 2 * var(--e4));
+  border: 0;
+  background: var(--pagar-suave);
+  color: var(--pagar);
+  text-align: left;
+  cursor: pointer;
+}
 @media (min-width: 900px) {
+  .faixa-rede--erro {
+    width: 100%;
+  }
   .faixa-rede {
     margin-left: 0;
     margin-right: 0;

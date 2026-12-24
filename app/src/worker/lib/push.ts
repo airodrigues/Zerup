@@ -28,6 +28,11 @@ export function pushCtx(c: Ctx): PushCtx {
   }
 }
 
+/** Termina depois da resposta. A falha precisa ser tratada por quem chama. */
+export function inBackground(c: Ctx, work: Promise<unknown>): void {
+  pushCtx(c).waitUntil?.(work);
+}
+
 type PushEnv = { VAPID_PUBLIC_KEY?: string; VAPID_PRIVATE_KEY?: string; VAPID_SUBJECT?: string };
 
 /** As chaves do servidor; `null` enquanto o push não foi configurado. */

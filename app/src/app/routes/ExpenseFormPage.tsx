@@ -1,6 +1,5 @@
-import { tr } from "../../shared/locale";
-import { locale } from "../../shared/locale";
-import { ArrowLeft, CalendarDays, Check } from "lucide-react";
+import { en, locale, tr } from "../../shared/locale";
+import { ArrowLeft, CalendarDays } from "lucide-react";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { CATEGORIES, DEFAULT_CATEGORY } from "../../shared/categories";
@@ -373,7 +372,7 @@ function ExpenseForm({
 
   return (
     <>
-      <div className="topo-interno topo-despesa">
+      <div className="topo-interno">
         <IconButton rotulo={t.amigo.voltar} onClick={voltar}>
           <ArrowLeft aria-hidden="true" />
         </IconButton>
@@ -414,12 +413,12 @@ function ExpenseForm({
             onChange={(e) => setDescription(e.target.value)}
             maxLength={120}
           />
-          <MoneyField key={`${currency}-${leituras}`} rotulo={tr("Valor da despesa", "Expense amount")} moeda={currency} valorMinor={cost} aoMudar={setCost} grande />
+          <MoneyField key={`${currency}-${leituras}`} rotulo={t.despesa.valor} moeda={currency} valorMinor={cost} aoMudar={setCost} grande />
           <div className="formulario__duplo">
             <SelectField rotulo={t.despesa.moeda} value={currency} onChange={(e) => changeCurrency(e.target.value)}>
               {CURRENCIES.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.code===currency ? c.code+" · "+c.symbol : c.code+" · "+currencyNames.of(c.code)}
+                  {en ? currencyNames.of(c.code) : c.name} ({c.code})
                 </option>
               ))}
             </SelectField>
@@ -444,7 +443,7 @@ function ExpenseForm({
         <div className="secao">
           <SelectField rotulo={t.despesa.comQuem} value={groupId} disabled={editando} onChange={(e) => setGroupId(e.target.value)}>
             <option value="">{t.despesa.semGrupo}</option>
-            {groups.map((g) => (
+            {groups.filter((g) => !g.archived || g.id === groupId).map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
@@ -608,8 +607,6 @@ function ExpenseForm({
           )
         )}
 
-        <details className="extras-despesa" open={!!expense?.notes || (expense != null && expense.repeatInterval !== "never")}>
-          <summary>{tr("Repetição e notas", "Repeat and notes")}</summary>
         <SelectField rotulo={t.repetir.rotulo} value={repetir} onChange={(e) => setRepetir(e.target.value as RepeatInterval)}>
           {REPEAT_INTERVALS.map((r) => (
             <option key={r} value={r}>
@@ -632,9 +629,8 @@ function ExpenseForm({
           />
         </div>
 
-        </details>
         <div className="barra-salvar">
-          <Button type="submit" icone={<Check />} largo ocupado={save.isPending} disabled={!pronto}>
+          <Button type="submit" largo ocupado={save.isPending} disabled={!pronto}>
             {t.despesa.salvar}
           </Button>
         </div>

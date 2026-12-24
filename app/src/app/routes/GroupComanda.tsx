@@ -83,7 +83,8 @@ export function GroupComandaCard({ group, list, me, members, openSaldo }: {
   const parts = value.split(/\s/);
   const rows = group.myBalances.length ? group.myBalances : [{ amountMinor: 0, currency: "" }];
   const meusAcertos = group.debts.filter((d) => d.from === me.id || d.to === me.id).length;
-  const pillLabel = meusAcertos > 0 ? tr("Ver acertos", "View payments") : tr("Ver saldos", "View balances");
+  const pillLabel = meusAcertos === 0 ? tr("Ver saldos", "View balances")
+    : meusAcertos === 1 ? tr("1 acerto", "1 payment") : meusAcertos + tr(" acertos", " payments");
 
   return (
     <section className="comanda-resumo" aria-label={tr("Comanda do grupo", "Group bill")}>

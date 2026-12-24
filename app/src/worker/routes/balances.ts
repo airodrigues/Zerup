@@ -2,11 +2,12 @@ import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { removeFriendSchema, type BalancesOverview, type FriendDetail } from "../../shared/schemas";
 import { requireUser } from "../auth/middleware";
-import { friendships, groupMembers, groups, invites, users } from "../db/schema";
+import { expenses, friendships, groupMembers, groups, invites, shares, users } from "../db/schema";
 import { fail, readBody, type AppEnv, type Ctx } from "../lib/http";
 import { now } from "../lib/ids";
 import { pairBalances, peopleByIds, toMoney } from "../lib/ledger";
 import { friendOf, friendVisibility, orderedPair, toPerson } from "../lib/people";
+import { canReopen } from "../lib/reach";
 
 export const balanceRoutes = new Hono<AppEnv>();
 
@@ -46,6 +47,7 @@ balanceRoutes.delete("/friends/:id", requireUser, async (c) => {
     fail("conflict", "Há acertos pendentes entre vocês. Confira os saldos antes de remover.");
   }
   const t = now();
+  const sharedWith = (who: string) => db.select({ id: shares.expenseId }).from(shares).where(eq(shares.userId, who));
   if (groupIds.length) {
     const allowed = new Set((await removableGroups(c, id)).map((g) => g.id));
     if (groupIds.some((gid) => !allowed.has(gid))) {
@@ -54,6 +56,9 @@ balanceRoutes.delete("/friends/:id", requireUser, async (c) => {
   }
   await db.batch([
     db.update(friendships).set(friendVisibility(me, id, true)).where(where),
+    // Uma repetição antiga não pode continuar lançando despesas entre os dois.
+    db.update(expenses).set({ repeatInterval: "never", nextRepeatDate: null }).where(and(isNull(expenses.groupId),
+      ne(expenses.repeatInterval, "never"), inArray(expenses.id, sharedWith(me)), inArray(expenses.id, sharedWith(id)))),
     db.update(invites).set({ usedAt: t }).where(and(eq(invites.userId, id), eq(invites.createdBy, me), isNull(invites.usedAt))),
     db.update(users).set({ registrationStatus: "dummy", updatedAt: t })
       .where(and(eq(users.id, id), eq(users.createdBy, me), eq(users.registrationStatus, "invited"),
@@ -151,6 +156,8 @@ balanceRoutes.get("/friends/:id", requireUser, async (c) => {
 
   const body: FriendDetail = {
     person: toPerson(person),
+    friend: !!friend,
+    reopen: !!friend && (await canReopen(c, me, person)),
     removed: friend ? (me === friend.userA ? friend.hiddenA : friend.hiddenB) : false,
     removableGroups: person.createdBy === me && person.registrationStatus !== "confirmed" ? await removableGroups(c, id) : [],
     balances: toMoney(total),

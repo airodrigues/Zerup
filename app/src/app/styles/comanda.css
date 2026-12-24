@@ -31,7 +31,7 @@
   padding: 0 4px;
   font-size: 13.5px;
   font-weight: 700;
-  color: var(--caneta-forte);
+  color: var(--caneta);
   border-radius: 10px;
 }
 
@@ -333,7 +333,7 @@
 
 .graficos__moedas button[aria-pressed="true"] {
   background: var(--caneta);
-  border-color: var(--caneta-forte);
+  border-color: var(--caneta);
   color: var(--sobre-caneta);
 }
 

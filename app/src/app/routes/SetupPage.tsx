@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { normalizePhone } from "../../shared/phone";
-import { PASSWORD_MIN } from "../../shared/schemas";
+import { tr } from "../../shared/locale";
 import { mensagemDe } from "../api";
 import { useSetup, useSetupStatus } from "../queries";
 import { t } from "../strings";
 import { Loading } from "../ui/bits";
 import { Button } from "../ui/Button";
-import { Field, PhoneField } from "../ui/Field";
+import { Field, NewPinFields, PhoneField } from "../ui/Field";
 import { EntryLayout } from "./EntryLayout";
 
 /** Primeira execução: cria a primeira conta local. */
@@ -18,7 +18,7 @@ export function SetupPage() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [erros, setErros] = useState<{ phone?: string; password?: string }>({});
+  const [erros, setErros] = useState<{ phone?: string }>({});
 
   if (status.isPending) return <Loading />;
   if (status.data && !status.data.needsSetup && !setup.isSuccess) return <Navigate to="/entrar" replace />;
@@ -27,7 +27,6 @@ export function SetupPage() {
     e.preventDefault();
     const novos: typeof erros = {};
     if (!normalizePhone(phone)) novos.phone = t.campos.celularInvalido;
-    if (password.length < PASSWORD_MIN) novos.password = t.campos.senhaCurta;
     setErros(novos);
     if (Object.keys(novos).length > 0) return;
     setup.mutate({ token, name, phone, password });
@@ -58,15 +57,7 @@ export function SetupPage() {
             maxLength={60}
           />
           <PhoneField rotulo={t.campos.celular} valor={phone} aoMudar={setPhone} erro={erros.phone} />
-          <Field
-            rotulo={t.campos.senha}
-            ajuda={t.campos.senhaAjuda}
-            erro={erros.password}
-            type="password"
-            autoComplete="new-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          <NewPinFields rotulo={tr("Crie um PIN", "Create a PIN")} aoMudar={setPassword} />
         </div>
         <Button type="submit" largo ocupado={setup.isPending} disabled={!token || !name.trim() || !phone || !password}>
           {t.instalar.botao}

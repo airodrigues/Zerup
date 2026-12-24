@@ -8,7 +8,7 @@ import { whatsappLink, whatsappShareLink } from "../../shared/invite-text";
 import { formatMoney } from "../../shared/money";
 import { formatPhone } from "../../shared/phone";
 import { normalizeKey, pixTypes, type Pix, type PixPayment, type PixType } from "../../shared/pix";
-import type { DebtDto, GroupDetail, Me } from "../../shared/schemas";
+import type { GroupDetail, Me, Person } from "../../shared/schemas";
 import { api, mensagemDe } from "../api";
 import { copiarTexto } from "../copiar";
 import { chaves, useRefreshLedger } from "../queries";
@@ -34,6 +34,8 @@ function PixForm({ me, initial }: { me: Me; initial: Pix | null }) {
   const [type, setType] = useState<PixType>(initial?.type ?? "Celular");
   const [key, setKey] = useState(initial?.key ?? "");
   const [city, setCity] = useState(initial?.city ?? "");
+  // Chave antiga foi salva com a promessa de só aparecer no fechamento: continua assim até a pessoa mudar.
+  const [anytime, setAnytime] = useState(initial ? !!initial.anytime : true);
   const toast = useToast();
   const qc = useQueryClient();
   const save = useMutation({
@@ -43,8 +45,8 @@ function PixForm({ me, initial }: { me: Me; initial: Pix | null }) {
       toast(result ? "Chave Pix salva." : "Chave Pix removida.");
     },
   });
-  return <form className="pilha" onSubmit={e => { e.preventDefault(); save.mutate({ type, key, city }); }}>
-    <p className="pequeno texto-2">{tr("Após o fechamento, quem deve a você poderá ver sua chave e o valor do acerto. Use uma chave já cadastrada no banco.", "After closing the group, people who owe you can view your Pix key and the amount due. Use a key registered with your bank.")}</p>
+  return <form className="pilha" onSubmit={e => { e.preventDefault(); save.mutate({ type, key, city, anytime }); }}>
+    <p className="pequeno texto-2">{tr("Quem deve a você em reais pode ver sua chave e o valor do acerto. Use uma chave já cadastrada no banco.", "People who owe you in BRL can view your Pix key and the amount due. Use a key registered with your bank.")}</p>
     {me.phone && <Button variante="contorno" icone={<Smartphone />} onClick={() => {
       setType("Celular"); setKey(me.phone!);
     }}>{tr("Usar meu celular ·", "Use my phone ·")} {formatPhone(me.phone)}</Button>}
@@ -55,11 +57,18 @@ function PixForm({ me, initial }: { me: Me; initial: Pix | null }) {
       inputMode={type === "Celular" ? "tel" : type === "E-mail" ? "email" : type === "Aleatória" ? "text" : "numeric"}
       maxLength={100} onChange={e => setKey(e.target.value)} />
     <Field rotulo={tr("Cidade do recebedor", "Recipient city")} ajuda={tr("Usada para gerar o QR Code do Pix.", "Used for the Pix QR code.")} value={city} required minLength={2} maxLength={60} onChange={e => setCity(e.target.value)} />
+    <label className="interruptor">
+      <input type="checkbox" checked={anytime} onChange={e => setAnytime(e.target.checked)} />
+      <span>
+        <strong>{tr("Mostrar durante a viagem", "Show while the trip is open")}</strong>
+        <span className="pequeno texto-2" style={{ display: "block" }}>{tr("Vale para grupos abertos e despesas entre amigos. Desligado, a chave só aparece depois do fechamento do grupo.", "Applies to open groups and expenses between friends. When off, the key only appears after the group is closed.")}</span>
+      </span>
+    </label>
     {key && !normalizeKey(type, key) && <p className="pequeno texto-2">{tr("Confira se a chave corresponde ao tipo escolhido.", "Check that the key matches its type.")}</p>}
     {save.isError && <p className="aviso" role="alert">{mensagemDe(save.error)}</p>}
     <div className="linha-acoes">
       <Button type="submit" ocupado={save.isPending} disabled={!normalizeKey(type, key) || city.trim().length < 2 ||
-        (initial?.key === key && initial.city === city && initial.type === type)}>{tr("Salvar Pix", "Save Pix")}</Button>
+        (initial?.key === key && initial.city === city && initial.type === type && !!initial.anytime === anytime)}>{tr("Salvar Pix", "Save Pix")}</Button>
       {initial && <Button variante="quieto" disabled={save.isPending} onClick={() => {
         if (window.confirm("Remover a chave Pix dos seus acertos?")) save.mutate(null);
       }}>{tr("Remover chave", "Remove key")}</Button>}
@@ -90,22 +99,31 @@ export function Closing({ group, done }: { group: GroupDetail; done: () => void 
   </>;
 }
 
-export function PixSheet({ group, debt, me, close, register }: {
-  group: GroupDetail; debt: DebtDto; me: string; close: () => void; register: () => void;
+export function PixSheet({ other, debt, me, group, current, close, register }: {
+  other: Person | undefined;
+  debt: { from: string; to: string; amount: number };
+  me: string;
+  /** Nulo para o que se deve fora de grupo. */
+  group: { id: string; name: string; closed: boolean } | null;
+  /** A dívida mostrada ainda é a que está em aberto. */
+  current: boolean;
+  close: () => void;
+  register: () => void;
 }) {
   const receiving = me === debt.to;
-  const other = group.members.find(m => m.id === (receiving ? debt.from : debt.to));
   const money = formatMoney(debt.amount, "BRL");
   const toast = useToast();
-  const current = group.closedAt && group.debts.some(d => d.currency === "BRL" && d.to === debt.to && d.from === debt.from && d.amount === debt.amount);
   const payment = useQuery({
-    queryKey: ["pix", group.id, debt.from, debt.to, debt.amount, group.closedAt],
-    queryFn: () => api<PixPayment>("/groups/" + group.id + "/pix", { body: debt }),
-    enabled: !!current, gcTime: 0, staleTime: 0, retry: false,
+    queryKey: ["pix", group?.id ?? "", debt.from, debt.to, debt.amount, group?.closed],
+    queryFn: () => api<PixPayment>("/payments/pix", { body: {
+      otherId: receiving ? debt.from : debt.to, groupId: group?.id ?? null, amountMinor: debt.amount, receiving,
+    } }),
+    enabled: current, gcTime: 0, staleTime: 0, retry: false,
   });
-  const pix = payment.data;
+  const onlyClosed = !!payment.data && "onlyClosed" in payment.data;
+  const pix = payment.data && "code" in payment.data ? payment.data : null;
   const image = useQuery({
-    queryKey: ["pix", "qr", group.id, debt.from, debt.to, payment.dataUpdatedAt],
+    queryKey: ["pix", "qr", group?.id ?? "", debt.from, debt.to, payment.dataUpdatedAt],
     queryFn: () => QRCode.toDataURL(pix!.code, { margin: 4, width: 500, errorCorrectionLevel: "M" }),
     enabled: !!pix, gcTime: 0, retry: false,
   });
@@ -114,8 +132,8 @@ export function PixSheet({ group, debt, me, close, register }: {
     if (await copiarTexto(text)) { setManual(""); toast(message); }
     else setManual(text);
   }
-  const share = "Acerto de " + group.name + " · " + money + "\nMinha chave Pix\n" + pix?.key +
-    "\n\nConfira o valor atualizado antes de pagar\n" + location.origin + "/grupos/" + group.id + "?acertos=1";
+  const share = "Acerto de " + (group?.name ?? "despesas entre nós") + " · " + money + "\nMinha chave Pix\n" + pix?.key +
+    "\n\nConfira o valor atualizado antes de pagar\n" + location.origin + (group ? "/grupos/" + group.id + "?acertos=1" : "/amigos/" + me);
   return <Sheet aberta aoFechar={close} titulo={receiving ? "Receber por Pix" : "Pagar por Pix"}>
     <div className="pilha pix-acerto">
       <p>{receiving ? "Você recebe de " : "Você paga a "}<strong>{other?.name}</strong></p>
@@ -131,7 +149,9 @@ export function PixSheet({ group, debt, me, close, register }: {
             target="_blank" rel="noopener noreferrer"><MessageCircle size={18} /> {tr("Compartilhar no WhatsApp", "Share via WhatsApp")}</a>}
           {manual && <textarea readOnly aria-label={tr("Selecione para copiar", "Select to copy")} value={manual} onFocus={e => e.target.select()} />}
         </> : receiving ? <Link className="botao" to="/conta#pix">{tr("Cadastrar minha chave Pix", "Add my Pix key")}</Link>
+          : onlyClosed ? <p className="texto-2">{other?.name} {tr("só mostra a chave Pix depois do fechamento do grupo. Combine o pagamento diretamente.", "only shows the Pix key after the group is closed. Arrange the payment directly.")}</p>
           : <p className="texto-2">{tr("A chave Pix ainda não foi cadastrada. Combine o pagamento com", "No Pix key is available. Arrange payment with")} {other?.name}.</p>}
+      {current && !group?.closed && pix && <p className="pequeno texto-2">{tr("O valor pode mudar se novas despesas forem lançadas.", "The amount may change if new expenses are added.")}</p>}
       {current && <Button variante="quieto" onClick={register}>{receiving ? tr("Já recebi", "I received it") : tr("Já paguei", "I paid")}</Button>}
     </div>
   </Sheet>;

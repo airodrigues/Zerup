@@ -4,12 +4,13 @@ import { Radio, ArrowDownLeft, ArrowUpRight, Wallet, Home, Plane, Heart, PartyPo
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { formatMoney } from "../../shared/money";
-import { GROUP_TYPES } from "../../shared/schemas";
+import { GROUP_TYPES, type GroupSummary, type Me } from "../../shared/schemas";
 import { mensagemDe } from "../api";
 import { textoLiquido } from "../format";
 import { InstallCard } from "../instalar";
 import { PushCard } from "../push";
 import { useBalances, useCreateGroup, useGroups, usePeople } from "../queries";
+import { AccessCard } from "../senha";
 import { t } from "../strings";
 import { AddPeopleSheet } from "../ui/AddPeopleSheet";
 import { Avatar, EmptyState, Loading } from "../ui/bits";
@@ -61,9 +62,36 @@ function Overview() {
   </section>;
 }
 
-export function GroupsPage() {
+function GroupList({ groups }: { groups: GroupSummary[] }) {
+  return (
+    <ul className="caderneta lista-grupos">
+      {groups.map((g) => (
+        <li key={g.id}>
+          <Link to={`/grupos/${g.id}`} className="caderneta__linha">
+            <GroupIcon tipo={g.groupType} />
+            <span className="caderneta__corpo">
+              <span className="caderneta__titulo" style={{ display: "block" }}>
+                {g.name}
+              </span>
+              <span className="caderneta__detalhe" style={{ display: "block" }}>
+                {t.grupo.tipos[g.groupType]} · {g.memberNames.length ? t.grupo.comQuem(g.memberNames) : t.grupo.soVoce}
+              </span>
+            </span>
+            <span className="caderneta__fim">
+              <Saldos valores={g.myBalances} texto={textoLiquido} />
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function GroupsPage({ me }: { me: Me }) {
   const groups = useGroups();
   const [criando, setCriando] = useState(false);
+  const ativos = groups.data?.groups.filter((g) => !g.archived) ?? [];
+  const arquivados = groups.data?.groups.filter((g) => g.archived) ?? [];
 
   return (
     <>
@@ -87,7 +115,9 @@ export function GroupsPage() {
         </div>
       ) : (
         <>
-          {groups.data.groups.length === 0 ? (
+          {ativos.length === 0 && arquivados.length > 0 ? (
+            <p className="pagina__bloco texto-2">{tr("Todos os seus grupos estão arquivados.", "All your groups are archived.")}</p>
+          ) : ativos.length === 0 ? (
             <EmptyState
               icone={<UsersRound />}
               titulo={t.grupo.vazioTitulo}
@@ -100,26 +130,14 @@ export function GroupsPage() {
               {t.grupo.vazioTexto}
             </EmptyState>
           ) : (
-            <ul className="caderneta lista-grupos">
-              {groups.data.groups.map((g) => (
-                <li key={g.id}>
-                  <Link to={`/grupos/${g.id}`} className="caderneta__linha">
-                    <GroupIcon tipo={g.groupType} />
-                    <span className="caderneta__corpo">
-                      <span className="caderneta__titulo" style={{ display: "block" }}>
-                        {g.name}
-                      </span>
-                      <span className="caderneta__detalhe" style={{ display: "block" }}>
-                        {t.grupo.tipos[g.groupType]} · {g.memberNames.length ? t.grupo.comQuem(g.memberNames) : t.grupo.soVoce}
-                      </span>
-                    </span>
-                    <span className="caderneta__fim">
-                      <Saldos valores={g.myBalances} texto={textoLiquido} />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <GroupList groups={ativos} />
+          )}
+
+          {arquivados.length > 0 && (
+            <details className="extras-despesa pagina__bloco">
+              <summary>{tr("Arquivados", "Archived")} ({arquivados.length})</summary>
+              <GroupList groups={arquivados} />
+            </details>
           )}
 
           {groups.data.deleted.length > 0 && (
@@ -142,12 +160,11 @@ export function GroupsPage() {
         </>
       )}
 
-      <div className="nova-grupo">
-        <Link className="botao botao--largo" to="/despesas/nova"><Plus size={20}/>{t.despesa.nova}</Link>
-      </div>
-      <div className="pagina__bloco"><Link className="botao botao--contorno botao--largo" to="/ao-vivo/nova"><Radio size={18}/>{tr("Dividir conta ao vivo","Split a bill live")}</Link></div>
-      <InstallCard />
-      <PushCard />
+      <div className="pagina__bloco"><Link className="botao botao--quieto botao--pequeno" to="/ao-vivo/nova"><Radio size={18}/>{tr("Dividir conta ao vivo","Split a bill live")}</Link></div>
+      <AccessCard me={me} senao={<><InstallCard /><PushCard /></>} />
+      {/* o espaço deixa o último cartão rolar para cima do botão */}
+      <div className="espaco-flutuante" />
+      <Link to="/despesas/nova" className="flutuante"><Plus aria-hidden="true" />{t.despesa.nova}</Link>
       <NewGroupSheet aberta={criando} aoFechar={() => setCriando(false)} />
     </>
   );

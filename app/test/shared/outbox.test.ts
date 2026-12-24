@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { enqueue, flush, type OutboxStore, type Pending, type SendResult } from "../../src/shared/outbox";
+import { discard, enqueue, flush, retry, type OutboxStore, type Pending, type SendResult } from "../../src/shared/outbox";
 import type { ExpenseInput } from "../../src/shared/schemas";
 
 function memoria(): OutboxStore & { items: Pending[] } {
@@ -57,13 +57,46 @@ describe("fila de despesas sem conexão", () => {
     expect(store.items.map((p) => p.guid)).toEqual(["guid-0002", "guid-0003"]);
   });
 
-  it("o que a API recusa sai da fila e é devolvido; o resto segue", async () => {
+  const recusaSegunda = async (b: ExpenseInput): Promise<SendResult> =>
+    b.guid === "guid-0002" ? { rejected: "O grupo foi encerrado." } : "sent";
+
+  it("o que a API recusa fica guardado com o motivo; o resto segue", async () => {
     const store = memoria();
     for (const g of ["guid-0001", "guid-0002", "guid-0003"]) await enqueue(store, despesa(g));
-    const r = await flush(store, async (b) => (b.guid === "guid-0002" ? "rejected" : "sent"));
-    expect(r.sent).toBe(2);
+    const r = await flush(store, recusaSegunda);
+    expect(r).toMatchObject({ sent: 2, left: 0 });
     expect(r.rejected.map((p) => p.guid)).toEqual(["guid-0002"]);
+    expect(store.items).toMatchObject([{ guid: "guid-0002", error: "O grupo foi encerrado." }]);
+  });
+
+  it("despesa recusada não é reenviada sozinha nem avisada de novo", async () => {
+    const store = memoria();
+    await enqueue(store, despesa("guid-0002"));
+    await flush(store, recusaSegunda);
+    let chamadas = 0;
+    const r = await flush(store, async () => {
+      chamadas++;
+      return "sent";
+    });
+    expect(chamadas).toBe(0);
+    expect(r.rejected).toEqual([]);
+    expect(store.items).toHaveLength(1);
+  });
+
+  it("tentar de novo devolve a despesa à fila de envio", async () => {
+    const store = memoria();
+    await enqueue(store, despesa("guid-0002"));
+    await flush(store, recusaSegunda);
+    await retry(store, "guid-0002");
+    expect(await flush(store, async () => "sent")).toMatchObject({ sent: 1, left: 0 });
     expect(store.items).toEqual([]);
+  });
+
+  it("só sai sem envio quando a pessoa descarta", async () => {
+    const store = memoria();
+    for (const g of ["guid-0001", "guid-0002"]) await enqueue(store, despesa(g));
+    await discard(store, "guid-0002");
+    expect(store.items.map((p) => p.guid)).toEqual(["guid-0001"]);
   });
 
   it("fila vazia não faz nada", async () => {

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from "react";
 
 /**
- * Tema do app. Na primeira vez acompanha o aparelho; depois vale o que a pessoa escolheu,
- * guardado no navegador deste aparelho. "auto" segue o aparelho. A mesma chave é lida por um script em `index.html`,
+ * Tema do app. Na primeira vez é o claro, como no Rachaí; depois vale o que a pessoa escolheu,
+ * guardado no navegador deste aparelho. "auto" segue o aparelho. A mesma chave é lida por `public/inicio.js`,
  * antes de qualquer estilo, para a tela não piscar na cor errada ao abrir.
  */
 export type Tema = "auto" | "claro" | "escuro";
@@ -13,9 +13,9 @@ const fundo = { claro: "#f6f3ec", escuro: "#141311" };
 export function lerTema(): Tema {
   try {
     const salvo = localStorage.getItem(CHAVE);
-    return salvo === "escuro" || salvo === "claro" ? salvo : "auto";
+    return salvo === "escuro" || salvo === "auto" ? salvo : "claro";
   } catch {
-    return "auto";
+    return "claro";
   }
 }
 

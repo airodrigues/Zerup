@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { Me } from "../../shared/schemas";
 import { api, mensagemDe } from "../api";
 import { useSessionChange } from "../queries";
-import { Field } from "../ui/Field";
+import { Field, NewPinFields } from "../ui/Field";
 import { Button } from "../ui/Button";
 
 type Purpose = "register" | "link" | "reset";
@@ -15,7 +15,13 @@ export function useAccessOptions() {
     queryFn: () => api<{ demo: boolean; google: boolean }>("/access/options"),
   });
 }
-export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => void }) {
+export function EmailAccess({ purpose, back, onLinked, withPin = purpose !== "link" }: {
+  purpose: Purpose;
+  back?: () => void;
+  onLinked?: () => void;
+  /** Ao vincular o e-mail, cria também o PIN de quem ainda não tem. */
+  withPin?: boolean;
+}) {
   const [ticket, setTicket] = useState<Ticket>();
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -43,6 +49,7 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
             password: password || undefined,
           },
         });
+        if (purpose === "link") onLinked?.();
         if (result.user) changed(result.user);
         else if (result.reset) setDone(true);
         setPassword("");
@@ -57,7 +64,7 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
     return (
       <div className="pilha">
         <p role="status">
-          {tr("Senha alterada. Entre com a nova senha.", "Password changed. Sign in with your new password.")}
+          {tr("PIN alterado. Entre com o novo PIN.", "PIN changed. Sign in with your new PIN.")}
         </p>
         <Button onClick={back}>{tr("Voltar ao login", "Back to sign in")}</Button>
       </div>
@@ -70,7 +77,7 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
           ? tr("Criar conta", "Create account")
           : purpose === "link"
             ? tr("Vincular e-mail", "Link email")
-            : tr("Recuperar senha", "Reset password")}
+            : tr("Recuperar PIN", "Reset PIN")}
       </Heading>
       {!ticket ? (
         <>
@@ -97,6 +104,14 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
           <p className="pequeno">
             {email} {tr("· Código válido por 10 minutos.", "· Code valid for 10 minutes.")}
           </p>
+          {purpose === "register" && (
+            <p className="pequeno texto-2">
+              {tr(
+                "Não recebeu? Se este e-mail já tem conta no Zerup, entre com ela.",
+                "Didn't get it? If this email already has a Zerup account, sign in instead.",
+              )}
+            </p>
+          )}
           {ticket.demoCode && (
             <p role="status" className="aviso">
               {tr("Código de teste", "Test code")} <strong>{ticket.demoCode}</strong>
@@ -122,18 +137,8 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
               onChange={(e) => setName(e.target.value)}
             />
           )}
-          {purpose !== "link" && (
-            <Field
-              rotulo={tr("Nova senha", "New password")}
-              type="password"
-              autoComplete="new-password"
-              ajuda={tr("Use pelo menos 10 caracteres.", "Use at least 10 characters.")}
-              minLength={10}
-              maxLength={200}
-              value={password}
-              required
-              onChange={(e) => setPassword(e.target.value)}
-            />
+          {withPin && (
+            <NewPinFields rotulo={purpose !== "reset" ? tr("Crie um PIN", "Create a PIN") : tr("Novo PIN", "New PIN")} aoMudar={setPassword} />
           )}
         </>
       )}
@@ -147,7 +152,7 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
           {error}
         </p>
       )}
-      <Button type="submit" ocupado={busy}>
+      <Button type="submit" ocupado={busy} disabled={!!ticket && withPin && !password}>
         {ticket ? tr("Confirmar", "Confirm") : tr("Enviar código", "Send code")}
       </Button>
       {ticket && (
@@ -164,9 +169,11 @@ export function EmailAccess({ purpose, back }: { purpose: Purpose; back: () => v
           {tr("Solicitar outro código", "Request another code")}
         </Button>
       )}
-      <Button variante="contorno" disabled={busy} onClick={back}>
-        {tr("Voltar", "Back")}
-      </Button>
+      {back && (
+        <Button variante="contorno" disabled={busy} onClick={back}>
+          {tr("Voltar", "Back")}
+        </Button>
+      )}
     </form>
   );
 }

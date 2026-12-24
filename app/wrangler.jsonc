@@ -14,12 +14,41 @@
     { "binding": "DB", "database_name": "zerup-db", "database_id": "local-zerup", "migrations_dir": "drizzle" }
   ],
   "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "zerup-receipts" }],
+  // No ar, exige um domínio de envio ativado na conta. Em desenvolvimento, o Wrangler só simula o envio.
+  "send_email": [{ "name": "EMAIL" }],
   "triggers": { "crons": ["0 9 * * *"] },
+  "observability": { "enabled": true },
   "durable_objects": {
     "bindings": [{ "name": "LIVE", "class_name": "LiveSplit" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LiveSplit"] }],
+  "env": {
+    // Ambiente de teste no ar, com recursos só dele. Publicar com npm run deploy:homologacao.
+    "homologacao": {
+      "name": "zerup-homologacao",
+      "routes": [{ "pattern": "zerup-teste.plumabyte.app", "custom_domain": true }],
+      "d1_databases": [
+        { "binding": "DB", "database_name": "zerup-homologacao", "database_id": "fd89d3ee-26f4-41da-a752-ca3ea22f15e7", "migrations_dir": "drizzle" }
+      ],
+      "r2_buckets": [{ "binding": "RECEIPTS", "bucket_name": "zerup-homologacao" }],
+      "durable_objects": { "bindings": [{ "name": "LIVE", "class_name": "LiveSplit" }] },
+      "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["nao-responda@zerup-teste.plumabyte.app"] }],
+      "ai": { "binding": "AI" },
+      "vars": {
+        "MAIL_FROM": "nao-responda@zerup-teste.plumabyte.app",
+        "PASSKEY_ORIGIN": "https://zerup-teste.plumabyte.app",
+        "PUBLIC_ORIGIN": "https://zerup-teste.plumabyte.app",
+        "VAPID_SUBJECT": "https://zerup-teste.plumabyte.app",
+        "PBKDF2_ITERS": "100000",
+        "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b",
+        // O endereço é público: cotas pequenas limitam o gasto se alguém o descobrir.
+        "MONTHLY_LIMITS": "{\"mail\":200,\"scan\":60,\"live\":100}"
+      }
+    }
+  },
   "vars": {
+    // Remetente fictício. Cada ambiente publicado define o próprio.
+    "MAIL_FROM": "nao-responda@zerup.test",
     "PASSKEY_ORIGIN": "http://localhost:5273",
     "PBKDF2_ITERS": "100000",
     "RECEIPT_MODEL": "@cf/qwen/qwen3.8-27b"

@@ -10,7 +10,7 @@ No fim de um jantar, uma pessoa paga a conta inteira. Duas dividiram uma entrada
 2. Consulte a [despesa](app/src/app/routes/ExpensePage.tsx) e acompanhe os saldos entre os participantes.
 3. Faça a transferência fora do aplicativo e registre o acerto. O Zerup não movimenta dinheiro.
 
-**Disponibilidade** — As fases 1 a 7 estão integradas para avaliação local. Não há serviço público em produção.
+**Disponibilidade** — Em testes, em um ambiente de homologação separado. Ainda não há versão pública em produção.
 
 ## Executar a partir de uma cópia nova
 
@@ -53,6 +53,10 @@ npm run build
 ```
 
 A compilação normal substitui o conteúdo de `dist/`. Para uma prévia com códigos simulados, compile novamente com `npm run build -- --mode teste`. Veja as [instruções de operação](docs/DEPLOY_E_OPERACAO.md) para configurar a rede local.
+
+## Licença
+
+O código é aberto, sob a [licença MIT](LICENSE). As fontes e os ícones de terceiros mantêm as próprias licenças: [DM Sans](app/src/app/styles/dm-sans-LICENSE.txt), [Space Grotesk](prototipos/fase-3/assets/OFL-Space-Grotesk.txt) e [Lucide](prototipos/fase-3/assets/Lucide.txt).
 
 ---
 

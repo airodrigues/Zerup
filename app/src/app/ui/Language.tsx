@@ -1,7 +1,8 @@
 import { Globe } from "lucide-react";
-import { en } from "../../shared/locale";
+import { en, ENGLISH_READY } from "../../shared/locale";
 
 export function Language() {
+  if (!ENGLISH_READY) return null;
   return (
     <label className="language">
       <Globe size={17} aria-hidden="true" />

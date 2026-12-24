@@ -61,12 +61,12 @@ function englishError(status: number, message?: string) {
     "E-mail de teste não cadastrado.": "Test email not registered.",
     "Código inválido ou vencido. Solicite outro código se precisar.":
       "Invalid or expired code. Request another if needed.",
-    "Antes de excluir a conta, transfira a gestão ou exclua os grupos que você criou.":
-      "Transfer ownership or delete your groups before deleting your account.",
+    "Antes de excluir a conta, transfira a gestão dos grupos que têm outras pessoas com conta.":
+      "Transfer ownership of groups that include other accounts before deleting yours.",
     "Resolva os saldos e pagamentos pendentes antes de excluir.":
       "Settle outstanding balances and payments before deleting.",
     "Escolha alguém sem conta que participe da divisão.": "Select a participant without an account.",
-    "A senha atual não confere.": "Incorrect current password.",
+    "O PIN atual não confere.": "Incorrect current PIN.",
   };
   if (message && Object.hasOwn(specific, message)) return specific[message]!;
 

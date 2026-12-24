@@ -1,5 +1,5 @@
 import { Activity, CircleUserRound, HeartHandshake, UsersRound, type LucideIcon } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useMatch } from "react-router";
 import type { Me } from "../../shared/schemas";
 import { useLayout } from "../layout";
@@ -7,8 +7,11 @@ import { useOutbox, useSemRede } from "../offline";
 import { usePushSync } from "../push";
 import { BiometricOffer } from "../biometria";
 import { useActivity, useAvatars } from "../queries";
+import { formatMoney } from "../../shared/money";
 import { t } from "../strings";
 import { Avatar, AvatarContext, Marca } from "../ui/bits";
+import { Button } from "../ui/Button";
+import { Sheet } from "../ui/Sheet";
 import { ThemeToggle } from "../ui/ThemeToggle";
 
 const AREAS: { to: string; rotulo: string; Icone: LucideIcon }[] = [
@@ -24,11 +27,16 @@ export function AppShell({ me }: { me: Me }) {
   const [layout] = useLayout();
   const noGrupo = useMatch("/grupos/:id");
   const nosTotais = useMatch("/grupos/:id/totais");
-  const despesa = useMatch("/despesas/nova");
-  const editar = useMatch("/despesas/:id/editar");
   const telaLimpa = Boolean(noGrupo || (nosTotais && layout === "comanda"));
   const naoLidas = useActivity().data?.unread ?? 0;
-  const pendentes = useOutbox(me.id);
+  const fila = useOutbox(me.id);
+  const pendentes = fila.esperando;
+  const [revisando, setRevisando] = useState(false);
+  const temRecusadas = fila.recusadas.length > 0;
+  useEffect(() => {
+    // sem nada a revisar, a folha fecha de vez e não reabre sozinha na próxima recusa
+    if (!temRecusadas) setRevisando(false);
+  }, [temRecusadas]);
   const semRede = useSemRede();
   usePushSync(me.id);
   useEffect(() => {
@@ -47,7 +55,7 @@ export function AppShell({ me }: { me: Me }) {
     to === "/atividade" && naoLidas > 0 ? <span className="ponto" role="img" aria-label={t.feed.naoLidas(naoLidas)} /> : null;
   return (
     <AvatarContext.Provider value={avatars.data ?? {}}>
-    <div className={despesa || editar ? "casca casca--despesa" : telaLimpa ? "casca casca--grupo" : "casca"}>
+    <div className={telaLimpa ? "casca casca--grupo" : "casca"}>
       <header className="barra-topo">
         <Marca />
         <div className="barra-topo__fim">
@@ -87,10 +95,32 @@ export function AppShell({ me }: { me: Me }) {
               {pendentes > 0 ? t.offline.pendentes(pendentes) : t.offline.semRede}
             </p>
           )}
+          {temRecusadas && (
+            <button type="button" className="faixa-rede faixa-rede--erro" onClick={() => setRevisando(true)}>
+              {t.offline.revisar(fila.recusadas.length)}
+            </button>
+          )}
           <Outlet />
         </div>
       </main>
 
+      <Sheet aberta={revisando && temRecusadas} aoFechar={() => setRevisando(false)} titulo={t.offline.revisarTitulo}>
+        <div className="pilha pilha--folgada">
+          <p className="texto-2">{t.offline.revisarTexto}</p>
+          {fila.recusadas.map((p) => (
+            <div className="pilha" key={p.guid}>
+              <strong>{p.body.description} · {formatMoney(p.body.costMinor, p.body.currencyCode)}</strong>
+              <p className="aviso">{p.error}</p>
+              <div className="linha-acoes">
+                <Button pequeno onClick={() => void fila.tentarDeNovo(p.guid)}>{t.offline.tentar}</Button>
+                <Button pequeno variante="quieto" onClick={() => {
+                  if (confirm(t.offline.confirmarDescarte(p.body.description))) void fila.descartar(p.guid);
+                }}>{t.offline.descartar}</Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Sheet>
       <BiometricOffer key={me.id} me={me} />
       <nav className="abas" aria-label="Principal">
         {AREAS.map(({ to, rotulo, Icone }) => (
