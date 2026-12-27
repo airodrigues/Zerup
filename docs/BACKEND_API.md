@@ -20,7 +20,7 @@
 ## Segurança e Sessão
 - Sessões por cookie (token com SHA-256 salvo em `sessions`), senhas com PBKDF2 (`PBKDF2_ITERS=100000`), WebAuthn validado contra `PASSKEY_ORIGIN`.
 - A sessão exige conta ativa com account_id. Removidos is_owner, modo observador, limpeza de dados e recuperação de terceiros. O telefone fica fora do perfil compartilhado.
-- POST /groups/:id/requests/:requestId decide a entrada ou vinculação. POST /groups/:id/transfer transfere a gestão. Os dois verificam o responsável no servidor.
+- POST /groups/:id/requests/:requestId decide a entrada ou vinculação. O campo opcional `participant` indica o contato sem conta cujo lugar a pessoa assume. Uma recusa (409) mantém o pedido. POST /groups/:id/transfer transfere a gestão. Os dois verificam o responsável no servidor.
 - GET /payments/reports mostra avisos pendentes das partes. POST /payments/reports/:id recebe confirmed, cancelled ou disputed. Confirmação grava as duas partes e o lançamento no mesmo lote.
 - PUT /expenses/:id guarda a revisão com a alteração. POST /expenses rejeita a fila de outra conta com HTTP 412 quando o cabeçalho X-Zerup-Account diverge da sessão.
 

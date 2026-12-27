@@ -662,3 +662,19 @@ a.ficha--fixa:hover {
 }
 .biometria__chave > svg { color: var(--caneta); flex: none; }
 .biometria__chave > button { margin-left: auto; color: var(--pagar); }
+
+/* aviso neutro para quem ainda não tem grupo */
+.aviso-convite {
+  margin: var(--e3) var(--e4);
+  padding: var(--e3) var(--e4);
+  border: 1px solid var(--pauta-forte);
+  border-radius: var(--raio-controle);
+  background: var(--folha);
+}
+
+@media (min-width: 900px) {
+  .aviso-convite {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}

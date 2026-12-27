@@ -133,6 +133,14 @@ export function GroupsPage({ me }: { me: Me }) {
             <GroupList groups={ativos} />
           )}
 
+          {groups.data.groups.length === 0 && (
+            <p className="aviso-convite">
+              <strong>{tr("Alguém já colocou você em um grupo?", "Did someone already add you to a group?")}</strong>{" "}
+              {tr("Peça a essa pessoa o seu convite pessoal e abra o link. Se ele oferecer “Entrar como”, toque em “Já tenho conta”. O grupo e as suas despesas passam a aparecer aqui.",
+                "Ask them for your personal invitation and open the link. If it offers “Continue as”, tap “I have an account”. The group and your expenses will show up here.")}
+            </p>
+          )}
+
           {arquivados.length > 0 && (
             <details className="extras-despesa pagina__bloco">
               <summary>{tr("Arquivados", "Archived")} ({arquivados.length})</summary>

@@ -100,3 +100,9 @@ Respostas de Alexandre às dúvidas da revisão.
    - Retorno do teste de Alexandre. O e-mail real chegou. Tela do grupo igualada ao Rachaí por um print: barra de baixo, topo, saldos de todos, selo e cores. Transporte e lazer antes de casa. Vistoria completa feita com o código do Rachaí e os dois apps lado a lado; acabamento copiado para o app todo, com o cartão Saldo geral mantido por decisão dele. 377 testes passaram e o Chromium confirmou 320, 375 e 1200 px e os dois temas.
    - Teste no celular concluído por Alexandre em 24/12/2026, sem falhas relatadas. Entrada direta pelo convite, PIN de quatro números, painel de operação e telas largas já estavam nessa versão.
 5. **Produção em 24/12/2026** em https://zerup.plumabyte.app, autorizada por Alexandre para uma viagem com amigos próximos. O zerup-teste segue para validar antes. Continua fora dos buscadores. A revisão dos textos de privacidade fica para antes de abrir a desconhecidos.
+
+## Evitar participante repetido · 27/12/2026
+- Dúvida surgida no primeiro uso em produção: quem é incluído como contato e depois se cadastra sozinho não é ligado ao grupo, porque o celular é só anotação.
+- A aprovação do link geral agora pergunta se a pessoa já está na lista e passa o lugar e as despesas do contato para a conta. Quem não tem grupo vê a orientação de pedir o convite pessoal. A entrada automática avisa do risco de repetição.
+- Conferido localmente com contas fictícias, em celular e computador, claro e escuro. Seis testes novos em `join-match.test.ts`, 394 no total.
+- Continua possível repetir alguém com a entrada automática ligada. O contato permanece em Amigos depois da troca, porque pode estar em outros grupos.

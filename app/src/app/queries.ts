@@ -304,7 +304,7 @@ export function useGroupAction(groupId: string) {
               version: number;
             };
           }
-        | { tipo: "pedido"; id: string; approve: boolean }
+        | { tipo: "pedido"; id: string; approve: boolean; participant?: string | null }
         | { tipo: "transferir"; userId: string }
         | { tipo: "gerarLink"; auto?: boolean }
         | { tipo: "revogarLink" }
@@ -322,7 +322,7 @@ export function useGroupAction(groupId: string) {
         case "remover":
           return api<unknown>(`/groups/${groupId}/members/${acao.userId}`, { method: "DELETE" });
         case "pedido":
-          return api("/groups/" + groupId + "/requests/" + acao.id, { body: { approve: acao.approve } });
+          return api("/groups/" + groupId + "/requests/" + acao.id, { body: { approve: acao.approve, participant: acao.participant } });
         case "transferir":
           return api("/groups/" + groupId + "/transfer", { body: { userId: acao.userId } });
         case "gerarLink":

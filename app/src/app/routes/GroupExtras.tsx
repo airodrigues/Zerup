@@ -159,6 +159,10 @@ export function GroupInviteSection({ group }: { group: GroupDetail }) {
       <span className="secao__titulo">{t.conviteGrupo.titulo}</span>
       <p className="pequeno texto-2">{tr("Convite válido por 7 dias. Novos membros verão o histórico de despesas do grupo.", "This invitation expires in 7 days. New members will see the group expense history.")}</p>
       {url ? <p>{group.autoJoin ? tr("Entrada automática", "Automatic entry") : tr("Aprovação obrigatória", "Approval required")}</p> : <label><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> {tr("Permitir entrada sem aprovação", "Allow joining without approval")}</label>}
+      {(url ? group.autoJoin : auto) && group.members.some((m) => m.registrationStatus !== "confirmed") && (
+        <p className="pequeno">{tr("Quem você já adicionou e ainda não tem conta entraria repetido por este link. Para essas pessoas, use o convite pessoal.",
+          "People you already added who have no account yet would join twice through this link. Send them a personal invitation instead.")}</p>
+      )}
       {url ? (
         <>
           {qr && <img className="qr" src={qr} alt={t.conviteGrupo.qrAlt} width={220} height={220} />}
