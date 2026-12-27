@@ -506,40 +506,50 @@ groupRoutes.post("/:id/transfer", async c => {
   return c.json({ ok:true });
 });
 
-/** Inclui quem pediu acesso. Com `participant`, a pessoa assume o lugar daquele contato, só neste grupo. */
-export async function admit(c: Ctx, g: GroupRow, request: typeof accessRequests.$inferSelect, approver: string) {
+/** Inclui quem pediu acesso. Com `participant` (do convite pessoal ou da escolha de quem aprova), assume o lugar daquele contato sem conta, só neste grupo. */
+export async function admit(c: Ctx, g: GroupRow, request: typeof accessRequests.$inferSelect, approver: string, participant = request.participant) {
   const db = c.var.db;
   const t = now();
-  const { requester, participant, inviteId } = request;
+  const { requester } = request;
   if (request.expiresAt <= t || await isMember(db,g.id,requester))
     fail("conflict", "Pedido vencido ou pessoa já incluída.");
   const d1 = c.env.DB;
   // A mesma condição protege a entrada e a eventual transferência do histórico.
   const guard = `EXISTS (SELECT 1 FROM access_requests a JOIN groups g ON g.id=a.group_id
     WHERE a.id=?1 AND a.group_id=?2 AND a.requester=?3 AND g.created_by=?4 AND g.deleted_at IS NULL
-    AND a.expires_at>?5 AND ((a.code IS NOT NULL AND a.code=g.invite_code) OR EXISTS (
+    AND a.expires_at>?5 AND ((a.code IS NOT NULL AND a.code=g.invite_code AND (?6 IS NULL OR EXISTS (
+      SELECT 1 FROM users u JOIN group_members m ON m.user_id=u.id
+      WHERE u.id=?6 AND m.group_id=g.id AND u.account_id IS NULL AND u.erased_at IS NULL))) OR EXISTS (
       SELECT 1 FROM invites i JOIN users u ON u.id=i.user_id JOIN group_members m ON m.user_id=u.id
       WHERE i.id=a.invite_id AND i.group_id=g.id AND i.user_id=a.participant AND m.group_id=g.id
       AND i.used_at IS NULL AND i.expires_at>?5 AND u.account_id IS NULL)))`;
-  const args = [request.id, g.id, requester, approver, t];
+  const args = [request.id, g.id, requester, approver, t, participant];
   if (participant && (await db.select().from(departures).where(and(eq(departures.groupId,g.id),eq(departures.userId,requester)))).length) fail("conflict","Esta conta já possui histórico no grupo.");
   const statements = [
     d1.prepare("INSERT INTO group_members(group_id,user_id,added_by,created_at) SELECT ?2,?3,?4,?5 WHERE "+guard).bind(...args),
     d1.prepare("DELETE FROM departures WHERE group_id=?2 AND user_id=?3 AND "+guard).bind(...args),
   ];
-  if (participant && inviteId) {
-    // O contato pode ser usado em outros grupos. Só o grupo deste convite muda.
+  if (participant) {
+    // O contato pode ser usado em outros grupos. Só este grupo muda.
+    // Tirar o contato do grupo é a última mudança protegida: depois dela a condição deixa de valer.
     statements.push(
-      d1.prepare("UPDATE expenses SET split_input=replace(split_input,?6,?3),version=version+1 WHERE group_id=?2 AND id IN (SELECT expense_id FROM shares WHERE user_id=?6) AND "+guard).bind(...args,participant),
-      d1.prepare("UPDATE shares SET user_id=?3 WHERE user_id=?6 AND expense_id IN (SELECT id FROM expenses WHERE group_id=?2) AND "+guard).bind(...args,participant),
-      d1.prepare("UPDATE groups SET default_split=replace(default_split,?6,?3),version=version+1 WHERE id=?2 AND "+guard).bind(...args,participant),
-      d1.prepare("DELETE FROM group_members WHERE group_id=?2 AND user_id=?6 AND "+guard).bind(...args,participant),
-      d1.prepare("UPDATE invites SET used_at=? WHERE id=? AND EXISTS(SELECT 1 FROM group_members WHERE group_id=? AND user_id=?)").bind(t,inviteId,g.id,requester),
+      d1.prepare("UPDATE expenses SET split_input=replace(split_input,?6,?3),version=version+1 WHERE group_id=?2 AND id IN (SELECT expense_id FROM shares WHERE user_id=?6) AND "+guard).bind(...args),
+      d1.prepare("UPDATE shares SET user_id=?3 WHERE user_id=?6 AND expense_id IN (SELECT id FROM expenses WHERE group_id=?2) AND "+guard).bind(...args),
+      d1.prepare("UPDATE groups SET default_split=replace(default_split,?6,?3),version=version+1 WHERE id=?2 AND "+guard).bind(...args),
+      d1.prepare("DELETE FROM group_members WHERE group_id=?2 AND user_id=?6 AND "+guard).bind(...args),
+      d1.prepare(`UPDATE invites SET used_at=?1 WHERE group_id=?2 AND user_id=?4 AND used_at IS NULL
+        AND EXISTS(SELECT 1 FROM group_members WHERE group_id=?2 AND user_id=?3)
+        AND NOT EXISTS(SELECT 1 FROM group_members WHERE group_id=?2 AND user_id=?4)`).bind(t,g.id,requester,participant),
     );
   }
-  statements.push(d1.prepare("DELETE FROM access_requests WHERE id=? OR (group_id=? AND participant=?)").bind(request.id,g.id,participant));
+  // Uma recusa não apaga o pedido: ele ainda pode ser aprovado de outro jeito.
+  statements.push(d1.prepare(`DELETE FROM access_requests WHERE (id=?1 OR (group_id=?2 AND participant=?4))
+    AND EXISTS(SELECT 1 FROM group_members WHERE group_id=?2 AND user_id=?3)`).bind(request.id,g.id,requester,participant));
   const result = await d1.batch(statements);
-  if (!result[0]?.meta.changes) fail("conflict","O convite não é mais válido.");
+  if (!result[0]?.meta.changes) fail("conflict", participant && !request.participant
+    ? "Este lugar não está mais livre: a pessoa já entrou ou saiu do grupo. Atualize a página."
+    : "O convite não é mais válido.");
+  if (participant) await syncInvitedPeople(c, g.id, t);
   await recordActivity(db, { actorId: requester, kind:"group_joined", groupId:g.id,
     recipients:await memberIds(db,g.id), data:{groupName:g.name} }, pushCtx(c));
 }
@@ -547,7 +557,7 @@ export async function admit(c: Ctx, g: GroupRow, request: typeof accessRequests.
 groupRoutes.post("/:id/requests/:requestId", async c => {
   const g = await loadGroup(c);
   requireCreator(c, g);
-  const { approve } = await readBody(c, z.object({ approve: z.boolean() }));
+  const { approve, participant } = await readBody(c, z.object({ approve: z.boolean(), participant: z.string().max(64).nullish() }));
   const db = c.var.db;
   const match = and(eq(accessRequests.id,c.req.param("requestId")),eq(accessRequests.groupId,g.id));
   const [request] = await db.select().from(accessRequests).where(match);
@@ -557,6 +567,6 @@ groupRoutes.post("/:id/requests/:requestId", async c => {
     await db.delete(accessRequests).where(match);
     return c.json({ ok: true });
   }
-  await admit(c, g, request, c.var.user.id);
+  await admit(c, g, request, c.var.user.id, request.participant ?? participant ?? null);
   return c.json({ ok: true });
 });

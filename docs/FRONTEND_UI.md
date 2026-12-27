@@ -29,7 +29,7 @@ A primeira visita abre no claro, como no Rachaí; em Conta dá para seguir o apa
 
 ## PWA, Offline, Push, Biometria
 - `vite-plugin-pwa` com `registerType: "prompt"` (`pwa.tsx`), cache offline e fila `outbox` (`offline.tsx`), Web Push (`push.tsx` com `PushCard` em `GroupsPage` e `FriendsPage` + `public/push-sw.js` com `renotify` e refresh automático em janelas abertas) e Passkeys (`biometria.tsx`).
-- Participantes e pedidos ficam em GroupPage. O responsável também controla aprovação em GroupExtras. ExpensePage exibe o histórico. PaymentReports mostra avisos em Grupos.
+- Participantes e pedidos ficam em GroupPage. `JoinRequest` pergunta se quem pede entrada já está na lista. GroupsPage orienta quem não tem grupo a pedir o convite pessoal. O responsável também controla aprovação em GroupExtras. ExpensePage exibe o histórico. PaymentReports mostra avisos em Grupos.
 - Cache de consulta e fila usam chaves por conta. Ao sair, a interface alerta sobre lançamentos pendentes e remove o cache de leitura. A fila permanece no IndexedDB para reenvio pela mesma conta. Um evento de armazenamento sem dados pessoais sincroniza entrada e saída nas abas da mesma origem. As outras abas descartam consultas privadas e, na entrada, consultam /me. A troca de usuário remonta a interface autenticada.
 
 ## Protótipos da fase 3

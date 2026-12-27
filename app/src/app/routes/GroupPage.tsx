@@ -349,13 +349,7 @@ function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFech
       <Sheet aberta={aberta} aoFechar={aoFechar} titulo={t.grupo.quemParticipa}>
         <div className="pilha pilha--folgada">
           {group.canClose && <Button largo icone={<UserPlus />} onClick={() => setInvite(null)}>{tr("Adicionar participante", "Add participant")}</Button>}
-          {group.requests.map(req => <div className="pilha" key={req.id}>
-            <strong>{req.name} {tr("pede acesso", "requests access")}{req.participant ? " como " + group.members.find(m => m.id === req.participant)?.name : ""}</strong>
-            <p>{tr("Confira a identidade antes de liberar o histórico do grupo.", "Check their identity before sharing the group history.")}</p>
-            <div className="linha-acoes">{[true,false].map(approve => <Button key={String(approve)} pequeno
-              variante="contorno" disabled={action.isPending}
-              onClick={() => action.mutate({tipo:"pedido", id:req.id, approve}, {onError:erro})}>{approve ? "Aprovar" : "Recusar"}</Button>)}</div>
-          </div>)}
+          {group.requests.map((req) => <JoinRequest key={req.id} group={group} request={req} />)}
           <ul className="divisao">
             {group.members.map((m) => (
               <li key={m.id} className="divisao__linha">
@@ -422,6 +416,55 @@ function MembersSheet({ aberta, aoFechar, group, me }: { aberta: boolean; aoFech
       {/* pessoa cadastrada por aqui já entra no grupo */}
       <AddPeopleSheet aberta={nova} aoFechar={() => setNova(false)} aoAdicionar={(novas) => void incluir(novas.map((p) => p.id))} />
     </>
+  );
+}
+
+/** Pedido de entrada. Se há contatos sem conta, quem aprova diz se a pessoa é um deles, para ela não ficar repetida. */
+function JoinRequest({ group, request }: { group: GroupDetail; request: GroupDetail["requests"][number] }) {
+  const action = useGroupAction(group.id);
+  const avisar = useToast();
+  // undefined: ainda não respondeu; null: pessoa nova
+  const [escolha, setEscolha] = useState<string | null>();
+  const contatos = request.participant ? [] : group.members.filter((m) => m.registrationStatus !== "confirmed");
+  const escolhido = contatos.find((m) => m.id === escolha);
+  // O contato escolhido pode sair da lista enquanto a folha está aberta.
+  const falta = contatos.length > 0 && escolha !== null && !escolhido;
+
+  function responder(approve: boolean) {
+    action.mutate({ tipo: "pedido", id: request.id, approve, participant: approve ? escolhido?.id : undefined }, {
+      onSuccess: () => { if (approve) avisar(`${primeiroNome(request.name)} ${tr("entrou no grupo.", "joined the group.")}`); },
+      onError: (err) => avisar(mensagemDe(err), { erro: true }),
+    });
+  }
+
+  return (
+    <div className="pilha" role="group" aria-label={`${tr("Pedido de", "Request from")} ${request.name}`}>
+      <strong>{request.name} {tr("pede acesso", "requests access")}{request.participant ? " como " + group.members.find((m) => m.id === request.participant)?.name : ""}</strong>
+      <p>{tr("Confira a identidade antes de liberar o histórico do grupo.", "Check their identity before sharing the group history.")}</p>
+      {contatos.length > 0 && <>
+        <p><strong>{tr("Essa pessoa já está na lista?", "Is this person already on the list?")}</strong></p>
+        <div className="fichas">
+          {contatos.map((m) => (
+            <button key={m.id} type="button" className="ficha" aria-pressed={escolha === m.id} onClick={() => setEscolha(m.id)}>
+              <Avatar nome={m.name} id={m.id} tamanho="pequeno" />
+              {tr("É", "It's")} {m.name}
+            </button>
+          ))}
+          <button type="button" className="ficha ficha--simples" aria-pressed={escolha === null} onClick={() => setEscolha(null)}>
+            {tr("É uma pessoa nova", "Someone new")}
+          </button>
+        </div>
+        {escolhido && <p className="pequeno" role="status">{tr(
+          `Neste grupo, o lugar e as despesas de ${escolhido.name} passam para a conta de ${request.name}. Isso não pode ser desfeito.`,
+          `In this group, ${escolhido.name}'s place and expenses will move to ${request.name}'s account. This can't be undone.`)}</p>}
+      </>}
+      <div className="linha-acoes">
+        <Button pequeno variante="contorno" disabled={action.isPending || falta} onClick={() => responder(true)}>
+          {escolhido ? `${tr("Aprovar como", "Approve as")} ${escolhido.name}` : tr("Aprovar", "Approve")}
+        </Button>
+        <Button pequeno variante="contorno" disabled={action.isPending} onClick={() => responder(false)}>{tr("Recusar", "Decline")}</Button>
+      </div>
+    </div>
   );
 }
 
