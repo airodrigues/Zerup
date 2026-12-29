@@ -1,10 +1,8 @@
 # Sprint atual — Zerup
 
-## Entrega para avaliação
+## Continuidade entre computadores
 
-A referência atual está em [Bloqueadores do beta](#bloqueadores-do-beta--24122026), sobre a entrega das [Fases 4 a 7](#fases-4-a-7--avaliação-integrada-local--17122026). Os registros anteriores documentam a evolução do produto. O código e a documentação ficam na branch `main` do [GitHub privado do Zerup](https://github.com/airodrigues/Zerup). O envio do código é independente da ativação do serviço em produção.
-
-A revisão para integração confirmou a compilação normal, a verificação completa de tipos e os 318 testes em 31 arquivos. O Vite ainda aponta o tamanho do pacote e a importação estática e dinâmica de `offline.tsx`.
+O [fluxo de trabalho](FLUXO_DE_TRABALHO.md) está ativo. Retome pela develop e confira os commits remotos antes de editar. A última promoção verificada foi o [PR #5](https://github.com/airodrigues/Zerup/pull/5). Os registros abaixo são históricos.
 
 ## Fase 2 · 16/12/2026
 Alexandre aprovou a proposta de contas e participação com um ajuste no item 8. Todos os integrantes podem corrigir despesas do grupo. A gestão fica com o criador ou seu sucessor, sem administradores adicionais. As regras completas ficam em REGRAS_DE_NEGOCIO.md.
@@ -117,4 +115,6 @@ Desenvolvimento e homologação na develop, promoção para main por pull reques
 
 ## Teste de isolamento das branches
 
-Após a configuração das branches no painel, a compilação de homologação identifica a tela de boas-vindas e usa Zerup Teste no título da aba. Comparar os checks do SHA exclusivo de develop e os arquivos servidos pelos dois domínios. Referência anterior em main e develop no commit a7a5fbb.
+- O commit cd0a0e4 da develop acionou somente zerup-homologacao. A versão pública manteve os mesmos arquivos.
+- A mesclagem e8c0b4d na main acionou somente zerup-producao. A homologação manteve os mesmos arquivos. Os checks do Actions passaram em ambos.
+- A próxima entrega deve seguir o guia, sem repetir a configuração dos Workers.

@@ -105,7 +105,7 @@ O ambiente bloqueou a tentativa de iniciar o Vite por Start-Process com redireci
 
 ## 27. Gatilho antigo na troca de branches
 
-O vínculo de homologação ainda pode apontar para main durante a transição. Conferir a branch e o SHA nos logs do Workers Builds antes de considerar uma versão publicada. O teste em scripts/publicacao.test.mjs cobre a transição e impede publicação cruzada.
+Durante a transição, o vínculo antigo de homologação ainda apontava para main. A separação já foi validada. Conferir a branch e o SHA nos logs do Workers Builds antes de considerar uma versão publicada. O teste em scripts/publicacao.test.mjs cobre a transição e impede publicação cruzada.
 
 ## 28. Dois ambientes no mesmo commit
 

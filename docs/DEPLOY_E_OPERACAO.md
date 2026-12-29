@@ -59,19 +59,19 @@ Ambiente `homologacao` em `wrangler.jsonc`, com app, banco e armazenamento próp
 3. `npm run deploy:homologacao` recompila, recusa pacote com códigos simulados, aplica as migrações e publica.
 4. Uma vez, depois da primeira publicação: `npm run segredos:homologacao`. Os valores ficam em `app/.dev.vars.homologacao`, fora do Git. O arquivo contém o `OPS_TOKEN` do painel. O `SETUP_TOKEN` só é pedido em ambientes sem envio de e-mail e no modo de teste local.
 
-Os passos 1, 2 e 4 já foram feitos em 24/12/2026. Para atualizar o ambiente daqui, basta o passo 3.
+O provisionamento já foi concluído. Esses passos são referência para manutenção autorizada. A entrega habitual segue o [fluxo de trabalho](FLUXO_DE_TRABALHO.md).
 
 ### Publicação pelo GitHub
-O fluxo de trabalho começa em `develop`. Testar em homologação antes de abrir o pull request para `main`. A regra da main exige branch atualizada, conversas resolvidas e o check `app` do GitHub Actions aprovado. Não exige outra pessoa para aprovar. Após a mesclagem, sincronizar develop com main por fast-forward antes da próxima entrega.
+Os dois Workers estão conectados ao GitHub pelo Workers Builds.
 
 | Worker | Production branch | Deploy command |
 | --- | --- | --- |
 | zerup-homologacao | develop | npm run deploy:homologacao |
 | zerup-producao | main | npm run deploy:producao |
 
-Ativação no painel da Cloudflare em Workers & Pages → Worker → Settings → Build. Primeiro mudar a branch da homologação e testar um build da develop. Depois conectar o Worker de produção existente ao mesmo repositório privado `airodrigues/Zerup`. A conexão pode iniciar a primeira publicação. Em ambos, diretório /app, Build command vazio, Preview builds desativado, variável de build NODE_VERSION=26 e token próprio para publicar o Worker e editar D1. Manter os segredos de execução na Cloudflare. Confirmar o SHA e o destino no histórico de builds.
+Para conferir a configuração existente, abra Workers & Pages → Worker → Settings → Build no painel da Cloudflare. Em ambos, diretório /app, Build command vazio, Preview builds desativado, variável de build NODE_VERSION=26 e token próprio para publicar o Worker e editar D1. Manter os segredos de execução na Cloudflare. Confirmar o SHA e o destino no histórico de builds.
 
-O Workers Builds reage ao push sem aguardar o Actions. A validação obrigatória ocorre no pull request para main. Enquanto a homologação ainda observar main, seu comando registra que ignorou o evento e termina sem publicar. Um check verde desse gatilho antigo não confirma publicação. Não definir manualmente WORKERS_CI, WORKERS_CI_BRANCH ou WORKERS_CI_COMMIT_SHA.
+O Workers Builds reage ao push sem aguardar o Actions. A validação obrigatória ocorre no pull request para main. Se a homologação voltar a observar main por engano, seu comando registra que ignorou o evento e termina sem publicar. Um check verde desse gatilho antigo não confirma publicação. Não definir manualmente WORKERS_CI, WORKERS_CI_BRANCH ou WORKERS_CI_COMMIT_SHA.
 
 `node scripts/ambiente.mjs simular homologacao` confere a publicação sem enviar nada. O cabeçalho `X-Robots-Tag: noindex` precisa sair de `public/_headers` no lançamento.
 

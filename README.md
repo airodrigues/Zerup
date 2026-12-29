@@ -16,6 +16,8 @@ No fim de um jantar, uma pessoa paga a conta inteira. Duas dividiram uma entrada
 
 ## Executar a partir de uma cópia nova
 
+Para desenvolver, use a branch `develop`. Consulte o [fluxo entre PCs, homologação e produção](https://github.com/airodrigues/Zerup/blob/develop/docs/FLUXO_DE_TRABALHO.md) antes de começar.
+
 Use Node.js 26 e npm 11, versões usadas na validação. Execute na raiz da cópia local.
 
 ```sh
