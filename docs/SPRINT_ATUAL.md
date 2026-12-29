@@ -114,3 +114,7 @@ Dependências instaladas com npm ci na revisão cb2a8e8. Após backup, as bases 
 ## Separação de ambientes · 28/12/2026
 
 Desenvolvimento e homologação na develop, promoção para main por pull request com verificação obrigatória. Simulações locais dos dois ambientes concluídas. A ativação no painel da Cloudflare segue o [guia de operação](DEPLOY_E_OPERACAO.md#publicação-pelo-github).
+
+## Teste de isolamento das branches
+
+Após a configuração das branches no painel, a compilação de homologação identifica a tela de boas-vindas e usa Zerup Teste no título da aba. Comparar os checks do SHA exclusivo de develop e os arquivos servidos pelos dois domínios. Referência anterior em main e develop no commit a7a5fbb.
