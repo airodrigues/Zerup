@@ -106,3 +106,11 @@ Respostas de Alexandre às dúvidas da revisão.
 - A aprovação do link geral agora pergunta se a pessoa já está na lista e passa o lugar e as despesas do contato para a conta. Quem não tem grupo vê a orientação de pedir o convite pessoal. A entrada automática avisa do risco de repetição.
 - Conferido localmente com contas fictícias, em celular e computador, claro e escuro. Seis testes novos em `join-match.test.ts`, 394 no total.
 - Continua possível repetir alguém com a entrada automática ligada. O contato permanece em Amigos depois da troca, porque pode estar em outros grupos.
+
+## Prévia local de 28/12/2026
+
+Dependências instaladas com npm ci na revisão cb2a8e8. Após backup, as bases locais state e state-teste receberam as migrações 0012 a 0014. Em modo teste na porta 5274, a página inicial e a consulta de configuração responderam por localhost e pelo IP da rede. A base de teste já estava configurada. Acesso físico pelo celular ainda não verificado.
+
+## Separação de ambientes · 28/12/2026
+
+Desenvolvimento e homologação na develop, promoção para main por pull request com verificação obrigatória. Simulações locais dos dois ambientes concluídas. A ativação no painel da Cloudflare segue o [guia de operação](DEPLOY_E_OPERACAO.md#publicação-pelo-github).

@@ -98,3 +98,11 @@ O botão Sair do grupo reaproveitava a trava de remover outra pessoa e ficava de
 
 ## 25. Nome de quem saiu do grupo
 As telas montavam os nomes só com os participantes atuais, e um acerto com quem saiu apareceria como undefined. Usar também `former`, que traz quem saiu e ainda está nos lançamentos.
+
+## 26. Inicialização local em segundo plano
+
+O ambiente bloqueou a tentativa de iniciar o Vite por Start-Process com redirecionamento de logs. Funcionou executar o script dev diretamente em sessão ativa, com os argumentos --mode teste --host 0.0.0.0 --port 5274 --strictPort. Encerrar essa sessão interrompe o acesso.
+
+## 27. Gatilho antigo na troca de branches
+
+O vínculo de homologação ainda pode apontar para main durante a transição. Conferir a branch e o SHA nos logs do Workers Builds antes de considerar uma versão publicada. O teste em scripts/publicacao.test.mjs cobre a transição e impede publicação cruzada.
