@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes, webcrypto } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { destinoDoBuild } from "./publicacao.mjs";
 
 const [, , action, ENV] = process.argv;
 if (!["homologacao", "producao"].includes(ENV) || !["segredos", "publicar", "simular"].includes(action)) {
@@ -35,7 +36,7 @@ async function segredos() {
   run("npx wrangler secret bulk --env " + ENV, { input: JSON.stringify(values) });
 }
 
-/** A produção só recebe o que está na main do GitHub, que já passou pela homologação. */
+/** Na publicação manual, conferir a cópia local contra o GitHub. */
 function conferirMain() {
   const git = (args) => spawnSync("git", args, { cwd: app, encoding: "utf8" });
   if (git(["fetch", "-q", "origin", "main"]).status !== 0) throw Error("Não foi possível consultar o GitHub.");
@@ -44,7 +45,12 @@ function conferirMain() {
 }
 
 function publicar(dryRun) {
-  if (ENV === "producao" && !dryRun) conferirMain();
+  const destino = destinoDoBuild(ENV, process.env);
+  if (!dryRun && destino === "ignorar") {
+    console.log("Publicação ignorada. Configure zerup-homologacao para a branch develop no Workers Builds.");
+    return;
+  }
+  if (ENV === "producao" && !dryRun && destino === "local") conferirMain();
   // sempre recompila: um pacote de `--mode teste` mostra códigos na tela e nunca pode ir para o ar
   run("npm run build", { env: { CLOUDFLARE_ENV: ENV } });
   const { configPath } = JSON.parse(readFileSync(app + ".wrangler/deploy/config.json", "utf8"));
@@ -56,7 +62,8 @@ function publicar(dryRun) {
   if (dryRun) return run("npx wrangler deploy --dry-run", { env: { CLOUDFLARE_ENV: ENV } });
   run("npx wrangler d1 migrations apply zerup-" + ENV + " --remote --env " + ENV);
   run("npx wrangler deploy", { env: { CLOUDFLARE_ENV: ENV } });
-  if (ENV === "producao") run("npx wrangler deploy -c wrangler.redireciona.jsonc");
+  // O build conectado deve publicar apenas o Worker que o iniciou.
+  if (ENV === "producao" && destino === "local") run("npx wrangler deploy -c wrangler.redireciona.jsonc");
 }
 
 if (action === "segredos") await segredos();

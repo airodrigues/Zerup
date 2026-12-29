@@ -2,7 +2,7 @@ name: Verificar
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -29,6 +29,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm ci
+      - run: node --test scripts/publicacao.test.mjs
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

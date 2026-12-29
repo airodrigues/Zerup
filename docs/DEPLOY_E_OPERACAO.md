@@ -46,7 +46,7 @@ O painel /operacao requer OPS_TOKEN de pelo menos 32 caracteres fora dos testes.
 
 `public/_headers` define a política de segurança das páginas. Vale na compilação, na prévia e no ar, mas não em `npm run dev`. Script embutido no HTML é recusado: o ajuste inicial de tema fica em `public/inicio.js`. Ao usar um recurso externo novo, ajustar a política e conferir com `npm run build` e `npm run preview`.
 
-`.github/workflows/verificar.yml` roda tipos, testes, compilação, busca por códigos simulados no Worker e auditoria das dependências de produção em cada pull request e na main. As ações ficam fixadas pelo hash. O fluxo não publica nada nem usa segredos.
+`.github/workflows/verificar.yml` roda tipos, testes, compilação, busca por códigos simulados no Worker e auditoria das dependências de produção em cada pull request e nos envios para `develop` e `main`. As ações ficam fixadas pelo hash. O fluxo não publica nada nem usa segredos.
 
 `npm test` tem dois conjuntos. `app` roda com o modo de teste ligado e `producao`, em `test/production`, com ele desligado, para exercitar os caminhos que só existem no ar.
 
@@ -62,9 +62,16 @@ Ambiente `homologacao` em `wrangler.jsonc`, com app, banco e armazenamento próp
 Os passos 1, 2 e 4 já foram feitos em 24/12/2026. Para atualizar o ambiente daqui, basta o passo 3.
 
 ### Publicação pelo GitHub
-Workers Builds liga o repositório ao app `zerup-homologacao` desde 24/12/2026. Tudo o que entra na `main` é publicado na homologação, sem esperar o fluxo `Verificar`. Por isso, só juntar pull request com a verificação verde.
+O fluxo de trabalho começa em `develop`. Testar em homologação antes de abrir o pull request para `main`. A regra da main exige branch atualizada, conversas resolvidas e o check `app` do GitHub Actions aprovado. Não exige outra pessoa para aprovar. Após a mesclagem, sincronizar develop com main por fast-forward antes da próxima entrega.
 
-Configuração em Settings → Builds: branch `main`, build command vazio, deploy command `npm run deploy:homologacao`, path `/app`, Preview builds desligado, variável de build `NODE_VERSION=26` e token próprio, com D1 em Edit. Os segredos do app continuam na Cloudflare e não passam pelo GitHub.
+| Worker | Production branch | Deploy command |
+| --- | --- | --- |
+| zerup-homologacao | develop | npm run deploy:homologacao |
+| zerup-producao | main | npm run deploy:producao |
+
+Ativação no painel da Cloudflare em Workers & Pages → Worker → Settings → Build. Primeiro mudar a branch da homologação e testar um build da develop. Depois conectar o Worker de produção existente ao mesmo repositório privado `airodrigues/Zerup`. A conexão pode iniciar a primeira publicação. Em ambos, diretório /app, Build command vazio, Preview builds desativado, variável de build NODE_VERSION=26 e token próprio para publicar o Worker e editar D1. Manter os segredos de execução na Cloudflare. Confirmar o SHA e o destino no histórico de builds.
+
+O Workers Builds reage ao push sem aguardar o Actions. A validação obrigatória ocorre no pull request para main. Enquanto a homologação ainda observar main, seu comando registra que ignorou o evento e termina sem publicar. Um check verde desse gatilho antigo não confirma publicação. Não definir manualmente WORKERS_CI, WORKERS_CI_BRANCH ou WORKERS_CI_COMMIT_SHA.
 
 `node scripts/ambiente.mjs simular homologacao` confere a publicação sem enviar nada. O cabeçalho `X-Robots-Tag: noindex` precisa sair de `public/_headers` no lançamento.
 
@@ -75,7 +82,7 @@ Logo após publicar, alguns arquivos podem responder 500 por instantes enquanto 
 Ambiente `producao` em `wrangler.jsonc`, com app, banco e armazenamento `zerup-producao`, em https://zerup.plumabyte.app. O `zerup-redireciona` (`src/redirect`, `wrangler.redireciona.jsonc`) leva zerup.plumabyte.com para o .app, porque sessão, biometria e app instalado pertencem a um endereço só.
 
 - Contém dados de verdade. Não usar para teste nem consultar conteúdo do banco.
-- A `main` publica sozinha só na homologação. A produção é manual: validar em zerup-teste e então `npm run deploy:producao`. O comando recusa cópia com mudanças ou diferente da `main` do GitHub, aplica as migrações e publica o app e o redirecionamento.
+- Com a conexão ativa, a main atualiza o Worker de produção e aplica as migrações D1. O redirecionamento .com permanece no Worker separado. O comando manual npm run deploy:producao continua exigindo cópia limpa e idêntica à main remota e publica também o redirecionamento. Para simular sem publicar, usar node scripts/ambiente.mjs simular producao.
 - Os segredos ficam em `app/.dev.vars.producao`, fora do Git, gravados uma vez com `npm run segredos:producao`. Trocar as chaves VAPID desliga as notificações de todos os aparelhos.
 - As cotas são as padrão de `lib/usage.ts`. O e-mail é dividido com os outros apps da conta.
 - Na homologação, o app instalado se chama Zerup Teste.
