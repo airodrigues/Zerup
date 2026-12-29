@@ -5,7 +5,8 @@ import { defineConfig, type Connect } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 // Com os dois instalados no celular, o nome mostra qual é o de teste.
-const appName = process.env.CLOUDFLARE_ENV === "homologacao" ? "Zerup Teste" : "Zerup";
+const homologacao = process.env.CLOUDFLARE_ENV === "homologacao";
+const appName = homologacao ? "Zerup Teste" : "Zerup";
 const wifiHost = hostname().split(".")[0]!.toLowerCase() + ".local";
 
 // Volta ao IP do servidor para aproveitar a sessão já aberta nesse aparelho.
@@ -25,10 +26,18 @@ const localSession: Connect.NextHandleFunction = (req, res, next) => {
 // `--mode teste` usa um banco local à parte (.wrangler/state-teste), para conferir
 // telas sem tocar nos dados de quem está usando o app em desenvolvimento.
 export default defineConfig(({ mode }) => ({
-  define: { __ZERUP_TEST__: JSON.stringify(mode === "teste"), __ZERUP_WIFI_HOST__: JSON.stringify(mode === "teste" ? wifiHost : "") },
+  define: {
+    __ZERUP_TEST__: JSON.stringify(mode === "teste"),
+    __ZERUP_WIFI_HOST__: JSON.stringify(mode === "teste" ? wifiHost : ""),
+    "import.meta.env.ZERUP_HOMOLOGACAO": JSON.stringify(homologacao),
+  },
   preview: { port: 4273, strictPort: true, allowedHosts: mode === "teste" ? [wifiHost] : [] },
   server: { port: 5273, strictPort: true, allowedHosts: mode === "teste" ? [wifiHost] : [] },
   plugins: [
+    homologacao && {
+      name: "zerup-titulo-homologacao",
+      transformIndexHtml: (html) => html.replace("<title>Zerup</title>", `<title>${appName}</title>`),
+    },
     mode === "teste" && {
       name: "zerup-wifi",
       enforce: "pre",

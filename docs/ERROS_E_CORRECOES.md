@@ -106,3 +106,7 @@ O ambiente bloqueou a tentativa de iniciar o Vite por Start-Process com redireci
 ## 27. Gatilho antigo na troca de branches
 
 O vínculo de homologação ainda pode apontar para main durante a transição. Conferir a branch e o SHA nos logs do Workers Builds antes de considerar uma versão publicada. O teste em scripts/publicacao.test.mjs cobre a transição e impede publicação cruzada.
+
+## 28. Dois ambientes no mesmo commit
+
+Quando main e develop apontam para o mesmo SHA, o GitHub reúne os checks dos dois ambientes. Para verificar o isolamento, usar uma alteração exclusiva da develop e comparar também o HTML e o JavaScript servidos antes e depois.

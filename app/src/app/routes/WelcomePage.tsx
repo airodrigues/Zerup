@@ -20,7 +20,11 @@ export function WelcomePage({ install }: { install: boolean }) {
   const split = cost && people.length ? computeSplit(cost, { type:"equal", userIds:people }) : null;
   return (
     <main className="boas">
-      <header><Language /><ThemeToggle /></header>
+      <header>
+        <Language />
+        {import.meta.env.ZERUP_HOMOLOGACAO && <small>{tr("Homologação", "Staging")}</small>}
+        <ThemeToggle />
+      </header>
       <section>
         <EntryBrand welcome />
         <h2>{tr("Divida as despesas.", "Split expenses.")}<br />{tr("Aproveite a viagem.", "Enjoy the trip.")}</h2>
