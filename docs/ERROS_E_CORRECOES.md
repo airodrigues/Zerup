@@ -110,3 +110,7 @@ O vínculo de homologação ainda pode apontar para main durante a transição. 
 ## 28. Dois ambientes no mesmo commit
 
 Quando main e develop apontam para o mesmo SHA, o GitHub reúne os checks dos dois ambientes. Para verificar o isolamento, usar uma alteração exclusiva da develop e comparar também o HTML e o JavaScript servidos antes e depois.
+
+## Vitest sem acesso à porta local
+
+Se o pool da Cloudflare falhar com `listen EPERM 127.0.0.1` antes de executar os testes, o ambiente bloqueou a abertura da porta local. Execute `npm test` em um ambiente com permissão de escuta local e confira a contagem de testes executados.

@@ -3,7 +3,7 @@ export type AvatarItem = {
   label: string;
   sheet: string;
   cell: number;
-  group: "pessoas" | "bichos";
+  group: "pessoas" | "bichos" | "futebol";
 };
 
 const TURMA_1_PESSOAS = [
@@ -26,11 +26,18 @@ const TURMA_2_BICHOS = [
   "Tatu-bola", "Sapo-cururu", "Corgi feliz", "Coruja de óculos",
 ] as const;
 
+const FUTEBOL_1 = [
+  "Torcedor do São Paulo", "Torcedora do São Paulo",
+  "Torcedor do Corinthians", "Torcedora do Corinthians",
+  "Torcedor do Santos", "Torcedora do Santos",
+] as const;
+
 export const AVATAR_ITEMS: AvatarItem[] = [
   ...TURMA_1_PESSOAS.map((label, i) => ({ key: `turma1-${i}`, label, sheet: "/turma-1.webp", cell: i, group: "pessoas" as const })),
   ...TURMA_1_BICHOS.map((label, i) => ({ key: `turma1-${i + 8}`, label, sheet: "/turma-1.webp", cell: i + 8, group: "bichos" as const })),
   ...TURMA_2_PESSOAS.map((label, i) => ({ key: `turma2-${i}`, label, sheet: "/turma-2.webp", cell: i, group: "pessoas" as const })),
   ...TURMA_2_BICHOS.map((label, i) => ({ key: `turma2-${i + 8}`, label, sheet: "/turma-2.webp", cell: i + 8, group: "bichos" as const })),
+  ...FUTEBOL_1.map((label, i) => ({ key: `futebol1-${i}`, label, sheet: "/futebol-1.webp", cell: i, group: "futebol" as const })),
 ];
 
 export const cartoons = AVATAR_ITEMS.map((item) => item.label);

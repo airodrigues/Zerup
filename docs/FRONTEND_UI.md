@@ -25,7 +25,7 @@ A primeira visita abre no claro, como no Rachaí; em Conta dá para seguir o apa
 
 ## Avatares
 - Catálogo em `src/shared/avatars.ts`, renderização em `ui/bits.tsx` e seletor/recorte em `ui/ProfileAvatar.tsx`.
-- **32 avatares em sprites 4×4:** `turma1-0..15` (`public/turma-1.webp`) e `turma2-0..15` (`public/turma-2.webp`), além de upload de foto JPEG 512×512 (armazenada no R2).
+- **38 avatares em sprites 4×4:** `turma1-0..15` (`public/turma-1.webp`), `turma2-0..15` (`public/turma-2.webp`) e `futebol1-0..5` (`public/futebol-1.webp`), além de upload de foto JPEG 512×512 (armazenada no R2).
 
 ## PWA, Offline, Push, Biometria
 - `vite-plugin-pwa` com `registerType: "prompt"` (`pwa.tsx`), cache offline e fila `outbox` (`offline.tsx`), Web Push (`push.tsx` com `PushCard` em `GroupsPage` e `FriendsPage` + `public/push-sw.js` com `renotify` e refresh automático em janelas abertas) e Passkeys (`biometria.tsx`).
