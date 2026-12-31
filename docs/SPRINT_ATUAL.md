@@ -1,5 +1,9 @@
 # Sprint atual — Zerup
 
+## Avatares de futebol
+
+O seletor de perfil oferece um torcedor e uma torcedora de São Paulo, Corinthians e Santos. Os 32 desenhos anteriores mantêm as mesmas chaves.
+
 ## Entrega para avaliação
 
 A referência atual está em [Bloqueadores do beta](#bloqueadores-do-beta--24122026), sobre a entrega das [Fases 4 a 7](#fases-4-a-7--avaliação-integrada-local--17122026). Os registros anteriores documentam a evolução do produto. O código e a documentação ficam na branch `main` do [GitHub privado do Zerup](https://github.com/airodrigues/Zerup). O envio do código é independente da ativação do serviço em produção.

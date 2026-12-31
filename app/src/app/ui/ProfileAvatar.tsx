@@ -161,7 +161,7 @@ function AvatarPicker({ me, current, close }: { me: Me; current: string | null; 
             <Button pequeno variante="quieto" onClick={() => { setSelected(null); setError(""); }} disabled={busy || !selected}>{tr("Usar iniciais", "Use initials")}</Button>
           </div>
         </div>
-        {([["Pessoas", "pessoas"], ["Bichos", "bichos"]] as const).map(([title, group]) => <div key={title}>
+        {([["Pessoas", "pessoas"], ["Bichos", "bichos"], [tr("Futebol", "Football"), "futebol"]] as const).map(([title, group]) => <div key={title}>
           <h3>{title}</h3>
           <div className="avatar-grade" role="group" aria-label={title}>
             {AVATAR_ITEMS.filter(item => item.group === group).map(({ key, label }) => (

@@ -23,6 +23,12 @@ it("permite escolher e retirar desenhos somente da própria conta", async () => 
   expect((await get(owner))[bia.id]).toBe(drawingKey(11));
   expect((await set(bia.cookie, "turma2-0")).status).toBe(200);
   expect((await get(owner))[bia.id]).toBe("turma2-0");
+  for (let i = 0; i < 6; i++) {
+    const key = `futebol1-${i}`;
+    expect((await set(bia.cookie, key)).status).toBe(200);
+    expect((await get(owner))[bia.id]).toBe(key);
+  }
+  expect((await set(bia.cookie, "futebol1-6")).status).toBe(400);
   expect((await set(bia.cookie, "turma9-0")).status).toBe(400);
   expect((await set(bia.cookie, drawingKey(11))).status).toBe(200);
   expect((await get(clara.cookie))[bia.id]).toBeUndefined();
